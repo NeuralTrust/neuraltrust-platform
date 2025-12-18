@@ -5,9 +5,10 @@
 
 # Global settings
 global:
-  openshift: true # set to true if you are using openshift
-  openshiftDomain: "apps.neuraltrust-dev.c4u5.p2.openshiftapps.com" # OpenShift wildcard DNS domain (e.g., *.apps.neuraltrust-dev.c4u5.p2.openshiftapps.com)
+  openshift: false # set to true if you are using openshift
+  openshiftDomain: "" # OpenShift wildcard DNS domain (e.g., *.apps.neuraltrust-dev.c4u5.p2.openshiftapps.com)
   imageRegistry: "" # Global image registry prefix (e.g., "europe-west1-docker.pkg.dev/project/repo"). If set, will be prepended to image repositories.
+  preserveExistingSecrets: false  # Set to true to prevent Helm from creating/updating secrets (secrets are pre-generated). When true, secret templates are NOT rendered.
   security:
     allowInsecureImages: true # Allow Bitnami charts to use their container images
   storageClass: "" # Global storage class for persistent volumes
@@ -186,6 +187,11 @@ trustgate:
       tag: "v1.9.27"
       # imagePullSecrets: if not set, will fall back to parent chart's global.imagePullSecrets
       imagePullSecrets: ["user-registry"]  # Set to array of secret names, e.g., ["secret-name"] or leave empty to use parent global.imagePullSecrets
+    postgresql:
+      # PostgreSQL image used for TrustGate database initialization job
+      image:
+        repository: "postgres"  # PostgreSQL image repository
+        tag: "17.2-alpine"  # PostgreSQL image tag
     env:
       SERVER_SECRET_KEY: "12345"  # Define this value
       SERVER_BASE_DOMAIN: "neuraltrust.ai"
@@ -411,13 +417,22 @@ trustgate:
         replicas: 3
 
   ingress:
-    enabled: false
+    enabled: true  # Enable Ingress (Ingress supports TLS secrets via secretName)
+    className: "nginx"  # Ingress class name (e.g., "nginx", "traefik")
+    annotations: {}
     controlPlane:
       host: "admin.neuraltrust.ai"
     dataPlane:
       host: "gateway.neuraltrust.ai"
     actions:
       host: "actions.neuraltrust.ai"
+    # TLS configuration for Ingress
+    # When using an existing wildcard TLS secret (type: kubernetes.io/tls) in the namespace,
+    # set tls.enabled: true and tls.secretName to the name of that secret
+    # The secret should contain tls.crt and tls.key keys
+    tls:
+      enabled: false
+      secretName: ""  # Name of existing kubernetes.io/tls secret in namespace
 
 
 # NeuralTrust Control Plane subchart values
@@ -443,7 +458,16 @@ neuraltrust-control-plane:
         service:
           type: LoadBalancer
         ingress:
-          enabled: false
+          enabled: true  # Enable Ingress (Ingress supports TLS secrets)
+          className: "nginx"  # Ingress class name (e.g., "nginx", "traefik")
+          annotations: {}
+          # TLS configuration for Ingress
+          # When using an existing wildcard TLS secret (type: kubernetes.io/tls) in the namespace,
+          # set tls.secretName to the name of that secret
+          # The secret should contain tls.crt and tls.key keys
+          tls:
+            enabled: false
+            secretName: ""  # Name of existing kubernetes.io/tls secret in namespace
         replicaCount: 1
         image:
           repository: "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/scheduler"
@@ -467,7 +491,16 @@ neuraltrust-control-plane:
         service:
           type: LoadBalancer
         ingress:
-          enabled: false
+          enabled: true  # Enable Ingress (Ingress supports TLS secrets)
+          className: "nginx"  # Ingress class name (e.g., "nginx", "traefik")
+          annotations: {}
+          # TLS configuration for Ingress
+          # When using an existing wildcard TLS secret (type: kubernetes.io/tls) in the namespace,
+          # set tls.secretName to the name of that secret
+          # The secret should contain tls.crt and tls.key keys
+          tls:
+            enabled: false
+            secretName: ""  # Name of existing kubernetes.io/tls secret in namespace
         replicaCount: 2
         image:
           repository: "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/control-plane-api"
@@ -487,6 +520,11 @@ neuraltrust-control-plane:
           limits:
             memory: 1Gi
             cpu: 500m
+        healthCheck:
+          # Health check job image (used for post-install/post-upgrade health checks)
+          image:
+            repository: "curlimages/curl"  # Default: curlimages/curl (without hub/)
+            tag: "8.13.0"
       app:
         enabled: true
         host: "control-plane-app.neuraltrust.ai"
@@ -494,7 +532,16 @@ neuraltrust-control-plane:
         service:
           type: LoadBalancer
         ingress:
-          enabled: false
+          enabled: true  # Enable Ingress (Ingress supports TLS secrets)
+          className: "nginx"  # Ingress class name (e.g., "nginx", "traefik")
+          annotations: {}
+          # TLS configuration for Ingress
+          # When using an existing wildcard TLS secret (type: kubernetes.io/tls) in the namespace,
+          # set tls.secretName to the name of that secret
+          # The secret should contain tls.crt and tls.key keys
+          tls:
+            enabled: false
+            secretName: ""  # Name of existing kubernetes.io/tls secret in namespace
         replicaCount: 1
         image:
           repository: "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/app"
@@ -626,7 +673,16 @@ neuraltrust-data-plane:
         service:
           type: LoadBalancer
         ingress:
-          enabled: false
+          enabled: true  # Enable Ingress (Ingress supports TLS secrets)
+          className: "nginx"  # Ingress class name (e.g., "nginx", "traefik")
+          annotations: {}
+          # TLS configuration for Ingress
+          # When using an existing wildcard TLS secret (type: kubernetes.io/tls) in the namespace,
+          # set tls.secretName to the name of that secret
+          # The secret should contain tls.crt and tls.key keys
+          tls:
+            enabled: false
+            secretName: ""  # Name of existing kubernetes.io/tls secret in namespace
         classifierModel: "gpt"
         image:
           repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/data-plane-api
