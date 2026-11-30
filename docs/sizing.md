@@ -46,12 +46,33 @@ on the CPU pool. The GPU pool needs:
 
 - The NVIDIA device plugin, with the nodes tainted `nvidia.com/gpu:NoSchedule`
   and labelled `accelerator: nvidia`, or the selector you set in the example.
-- **CUDA MPS sharing with four clients per GPU**, so that two L4 nodes can host
-  all seven worker pods. On GKE, set the node pool's GPU sharing strategy to `MPS`
-  with `max_shared_clients_per_gpu = 4`; on EKS, enable MPS sharing in the NVIDIA
-  device plugin with four replicas. Four is the most an L4 can hold: each client
-  may pin up to 6000 MB of device memory, and the L4 has 24 GB. Without sharing,
-  every worker needs a GPU of its own.
+- **One GPU slot per worker pod.** Every worker pod requests one GPU
+  (`nvidia.com/gpu: 1`): seven with all products, six with TrustGuard only.
+  Without sharing, every worker needs a GPU of its own. Share each GPU among
+  several **CUDA MPS clients** instead, and size the pool so that its slots
+  (GPUs × MPS clients per GPU) are at least the number of worker pods.
+- **MPS clients per GPU, set by pinned memory.** How many clients a GPU holds is
+  bounded by the device memory each client may pin,
+  `firewall.firewall.config.cudaMpsPinnedDeviceMemLimit`:
+
+  > clients per GPU × `cudaMpsPinnedDeviceMemLimit` ≤ the GPU's memory
+
+  | `cudaMpsPinnedDeviceMemLimit` | Clients per NVIDIA L4 (24 GB) | Fits |
+  |---|---|---|
+  | `3500M`, the chart default | 6 | TrustGuard only (six worker pods) on **one** L4 node; all products (seven) on two |
+  | `6000M`, as in the example | 4 | All products on **two** L4 nodes |
+
+  The GPU column of the node-pool table above assumes the example's four
+  clients per GPU. With the chart default, TrustGuard only fits on a single L4
+  node.
+- **The node pool's MPS client count must match.** On GKE, set the node pool's
+  GPU sharing strategy to `MPS` with `max_shared_clients_per_gpu`; on EKS,
+  enable MPS sharing in the NVIDIA device plugin with that many replicas. GKE
+  accepts the sharing settings only when the node pool is created, so decide
+  the count first: changing it means a new pool.
+- **A boot disk of 100 GB or more.** The `firewall-gpu` image is about 10 GB
+  compressed and 20–25 GB unpacked. On a smaller disk the node goes into
+  `DiskPressure` during the pull and evicts pods.
 
 ## What the chart requests
 
