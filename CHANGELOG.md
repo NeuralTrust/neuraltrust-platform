@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.6.2] — 2026-11-30
+
 ### Changed
 
 - **TrustGate v1.0 and console v3: MCP Code Mode is Off or On.** The default
