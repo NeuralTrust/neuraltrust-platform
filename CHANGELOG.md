@@ -4,6 +4,73 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Changed
+
+- **TrustGate v1.0 and console v3: MCP Code Mode is Off or On.** The default
+  images move to TrustGate `v1.0.3` and the console `v3.5.34` (with
+  control-plane-api `v1.31.5`, data-plane-api `v1.60.11`, TrustGuard `v1.6.1`,
+  DataCore `v0.44.1`, AlertEngine `v0.16.4` and Firewall `v2.55.2`). No values
+  change.
+  - Code Mode now offers one program tool, `trustgate_execute` (find tools with
+    `trustgate_search`). A program may call any tool the user can, and each call
+    is checked like a direct one: tool restrictions, request and response
+    policies, consent and rate limits. `trustgate_execute` is annotated
+    destructive, so clients that confirm such tools show the program first.
+  - The read-only mode is gone. A gateway set to `read_only` or `full` has Code
+    Mode on. `trustgate_query` is no longer listed; a client that still calls it
+    gets a tool error pointing to `trustgate_execute`.
+  - **Action needed only if an MCP client, agent or prompt calls
+    `trustgate_query` by name:** switch it to `trustgate_execute`. Per-server
+    read-only tool lists are no longer used; requests that still send them are
+    accepted and the field is ignored.
+
+### Fixed
+
+- **OpenShift: no fixed UID, GID or fsGroup on the remaining workloads.** With
+  `global.platform: openshift` (or the legacy `global.openshift: true`),
+  DataBridge, watchdog, the umbrella OTel collector
+  (`global.observability.collector`), ClickHouse and its backup CronJob no longer
+  set `runAsUser`, `runAsGroup` or `fsGroup`, so `restricted-v2` admits them and
+  assigns IDs from the namespace range. For watchdog and the collector only the
+  chart default is dropped (65532 and 10001); a different value set in values is
+  kept. ClickHouse now honours the legacy `global.openshift` flag as well. Other
+  platforms render unchanged. The in-cluster Firewall still runs as root by
+  default; see `README-OPENSHIFT.md`.
+- **The OpenShift arbitrary-UID override for Firewall in `README-OPENSHIFT.md`
+  now works.** As documented, it did not:
+  - Its keys sat under `firewall.*`, but the subchart reads `firewall.firewall.*`,
+    so the umbrella ignored them.
+  - Helm merges the maps with the defaults, so `runAsUser: 0` and
+    `fsGroup: 2000` survived next to `runAsNonRoot: true`, and the pod would not
+    start. The override now sets both to `null`.
+  - It moved `hfHome` but left `tritonCacheDir` under `/root`, which only root
+    can enter, so GPU workers failed on their first Triton kernel. It now sets
+    `tritonCacheDir: "/tmp/triton"` too.
+
+  The default install (root, read-only root filesystem, writable `/root/.cache`)
+  is unchanged. Render scenario 40 now also asserts that `HF_HOME` sits on the
+  writable mount: Firewall workers write `$HF_HOME/modules` at startup, where
+  transformers copies the tokenizer code the jailbreak and IPI models ship.
+
+### Documentation
+
+- **Bring-your-own PostgreSQL: the console's role needs `CREATE` on its
+  database.** Since chart v4.1.3, the console's `init-db` migrations create a
+  schema (`CREATE SCHEMA IF NOT EXISTS inventory`) and run as the role the
+  console connects with. A role that owns its database already has this; so do
+  the chart's in-cluster PostgreSQL and `global.postgresql.managedBootstrap`,
+  which create each database owned by its role. A role you pre-created with
+  narrower rights (for example `CONNECT` plus privileges on `public` only) makes
+  `init-db` fail on upgrade, and the console never starts.
+  - **Action needed** before upgrading an install on your own PostgreSQL whose
+    console role does not own its database: run
+    `GRANT CREATE ON DATABASE <db> TO <role>;` as the database owner or an admin.
+    Check with `SELECT has_database_privilege(current_user, current_database(), 'CREATE');`
+    logged in as that role.
+- `docs/sizing.md` states the GPU rule: clients per GPU ×
+  `cudaMpsPinnedDeviceMemLimit` ≤ GPU memory, the single-L4 option for
+  TrustGuard only, and a 100 GB boot disk for GPU nodes.
+
 ## [v4.6.0] — 2026-11-24
 
 ### Added

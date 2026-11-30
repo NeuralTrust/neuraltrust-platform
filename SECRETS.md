@@ -840,6 +840,12 @@ install, missing Secrets/keys are created; later upgrades reuse them with `looku
   `azure.extensions` server parameter; a failure is logged, not fatal. Password
   auth only: with `authMode: iam` the roles are IAM or Entra principals your
   cloud tooling creates, and the render fails if you enable it.
+- **Privileges the console's role needs on a database you provision**: its
+  `init-db` migrations create a schema, so the role in `POSTGRES_USER` needs
+  `CREATE` on `POSTGRES_DB`. Owning the database gives it; otherwise run
+  `GRANT CREATE ON DATABASE <db> TO <role>;`. This applies where the console
+  runs (external and saas); a hybrid install has no console and needs no such
+  grant.
 - **In-cluster Redis** (`redis`) is passwordless by default. Set
   `global.redis.password` / `global.redis.existingSecret.name` for a hosted /
   authenticated Redis; the chart stores it in the shared `redis-secrets` Secret
@@ -898,7 +904,9 @@ install, missing Secrets/keys are created; later upgrades reuse them with `looku
   credential of its own — under Entra ID it uses the same token path as the API.
   The schema defaults to `public`; set `…database.postgresql.schema` to use a
   custom pre-created schema. The configured role needs `USAGE` and `CREATE` on
-  that schema, but does not need database-level `CREATE`.
+  that schema. data-plane-api itself does not need database-level `CREATE`;
+  where the console also runs and both use the default `postgresql-secrets`
+  role, the console's grant applies to that role (see above).
   The ClickHouse credential below applies only when the API is on ClickHouse
   (external mode, or hybrid pinned to an external ClickHouse).
 - **Optional IAM DB/Redis auth (AWS)**: the Go services accept
