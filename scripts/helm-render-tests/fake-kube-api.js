@@ -20,6 +20,7 @@ const reply = (status, body) => ({ ok: status < 300, status, json: async () => b
 // RFC 7386: a null removes the key.
 function merge(into, patch) {
   for (const [k, v] of Object.entries(patch || {})) {
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue
     if (v === null) delete into[k]
     else if (typeof v === 'object' && !Array.isArray(v)) merge((into[k] = into[k] || {}), v)
     else into[k] = v
