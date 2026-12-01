@@ -2,8 +2,8 @@ apiVersion: v2
 name: watchdog
 description: Multi-cloud self-monitoring and self-healing controller for the NeuralTrust platform.
 type: application
-version: 0.3.34
-appVersion: "v0.46.0"
+version: 0.3.35
+appVersion: "v0.48.0"
 home: https://github.com/NeuralTrust/watchdog
 sources:
   - https://github.com/NeuralTrust/watchdog

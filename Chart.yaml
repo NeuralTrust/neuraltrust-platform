@@ -16,21 +16,21 @@ dependencies:
       - infrastructure
   # TrustTest evaluation API. Opt-in in every mode: global.products.dataPlane: true.
   - name: data-plane-api
-    version: 1.7.22
+    version: 1.7.23
     repository: file://./charts/data-plane-api
     tags:
       - neuraltrust
       - v2
   # Control-plane API — external only (templates gated by isExternal).
   - name: control-plane-api
-    version: 0.1.22
+    version: 0.1.23
     repository: file://./charts/control-plane-api
     tags:
       - neuraltrust
       - v2
   # Control-plane App/UI — external only.
   - name: control-plane-app
-    version: 0.1.82
+    version: 0.1.83
     repository: file://./charts/control-plane-app
     tags:
       - neuraltrust
@@ -38,35 +38,35 @@ dependencies:
   # TrustGate (values: agentgateway; K8s: agentgateway-*). Hybrid gated by
   # global.products.trustgate.
   - name: agentgateway
-    version: 0.1.97
+    version: 0.1.98
     repository: file://./charts/agentgateway
     tags:
       - neuraltrust
       - v2
   # TrustGuard. Hybrid gated by global.products.trustguard.
   - name: trustguard
-    version: 0.1.80
+    version: 0.1.81
     repository: file://./charts/trustguard
     tags:
       - neuraltrust
       - v2
   # DataAgent (hybrid; agentgateway.dataagent / trustguard.dataagent).
   - name: dataagent
-    version: 0.1.24
+    version: 0.1.25
     repository: file://./charts/dataagent
     tags:
       - neuraltrust
       - v2
   # DataCore — v2 external only.
   - name: datacore
-    version: 0.1.42
+    version: 0.1.43
     repository: file://./charts/datacore
     tags:
       - neuraltrust
       - v2
   # DataBridge — saas only. Brokers data planes running outside this cluster.
   - name: databridge
-    version: 0.1.5
+    version: 0.1.6
     repository: file://./charts/databridge
     tags:
       - neuraltrust
@@ -88,7 +88,7 @@ dependencies:
       - v2
   # AlertEngine — v2 external only.
   - name: alertengine
-    version: 0.1.25
+    version: 0.1.26
     repository: file://./charts/alertengine
     tags:
       - neuraltrust
@@ -96,13 +96,13 @@ dependencies:
   # Firewall is part of TrustGuard. Templates follow the TrustGuard product
   # gate in both modes (opt-in in hybrid, opt-out in external).
   - name: firewall
-    version: 2.2.4
+    version: 2.2.5
     repository: file://./charts/firewall
     tags:
       - neuraltrust
   # Watchdog — optional self-monitoring/self-healing.
   - name: watchdog
-    version: 0.3.34
+    version: 0.3.35
     repository: file://./charts/watchdog
     condition: watchdog.enabled
     tags:
