@@ -25,6 +25,27 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
   the watchdog at the hosted control plane's key with
   `watchdog.usageExport.controlPlaneTokenSigningKey.existingSecret`.
 
+## [v4.6.5] — 2026-12-02
+
+### Fixed
+
+- **`global.customCaCert` now reaches the evaluation Jobs.** With
+  `data-plane-api.dataPlane.components.api.k8sJobs.enabled: true`, TrustTest
+  runs in Jobs that data-plane-api creates at runtime. Those Jobs got neither
+  the CA mount nor `SSL_CERT_FILE` / `REQUESTS_CA_BUNDLE`, so an evaluation
+  against a target signed by a corporate CA failed with
+  `CERTIFICATE_VERIFY_FAILED` even though the API pod trusted it. The API is
+  now told which Secret to mount into each Job
+  (`K8S_JOB_CUSTOM_CA_SECRET_NAME`, `_KEY` and `_MOUNT_PATH`). The same applies
+  when `global.controlPlane.caSecretName` supplies the CA.
+  - The Secret must exist in the Jobs namespace (`k8sJobs.namespace`, the
+    release namespace by default).
+  - `extraVolumes`, `extraVolumeMounts` and `extraEnv` on data-plane-api only
+    reach the API pod. Use `global.customCaCert` for a CA the Jobs must trust.
+  - The default data-plane-api image moves to `v1.60.17`, the first that reads
+    these settings. An older pinned image ignores them and behaves as before.
+    With `k8sJobs` off or no CA set, only the image tag changes.
+
 ## [v4.6.4] — 2026-12-02
 
 ### Documentation
