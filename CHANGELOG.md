@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.6.4] — 2026-12-02
+
 ### Documentation
 
 - **Bring-your-own PostgreSQL: TrustGuard's role needs `CREATE` on its database
