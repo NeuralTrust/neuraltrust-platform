@@ -19,9 +19,9 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
     release namespace by default).
   - `extraVolumes`, `extraVolumeMounts` and `extraEnv` on data-plane-api only
     reach the API pod. Use `global.customCaCert` for a CA the Jobs must trust.
-  - Needs a data-plane-api image that reads these settings; an older image
-    ignores them and behaves as before. With `k8sJobs` off or no CA set,
-    renders are unchanged.
+  - The default data-plane-api image moves to `v1.60.17`, the first that reads
+    these settings. An older pinned image ignores them and behaves as before.
+    With `k8sJobs` off or no CA set, only the image tag changes.
 
 ## [v4.6.4] — 2026-12-02
 
