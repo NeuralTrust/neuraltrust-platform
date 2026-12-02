@@ -840,12 +840,20 @@ install, missing Secrets/keys are created; later upgrades reuse them with `looku
   `azure.extensions` server parameter; a failure is logged, not fatal. Password
   auth only: with `authMode: iam` the roles are IAM or Entra principals your
   cloud tooling creates, and the render fails if you enable it.
-- **Privileges the console's role needs on a database you provision**: its
-  `init-db` migrations create a schema, so the role in `POSTGRES_USER` needs
-  `CREATE` on `POSTGRES_DB`. Owning the database gives it; otherwise run
-  `GRANT CREATE ON DATABASE <db> TO <role>;`. This applies where the console
-  runs (external and saas); a hybrid install has no console and needs no such
-  grant.
+- **Privileges on a database you provision**: two services create a schema
+  when they migrate, so their roles need `CREATE` on their database. Owning the
+  database gives it; otherwise run `GRANT CREATE ON DATABASE <db> TO <role>;`
+  for each:
+  - the console's role (`POSTGRES_USER` on `POSTGRES_DB`): its `init-db`
+    migrations create the `inventory` schema.
+  - TrustGuard's role (`trustguard.database.user` on `trustguard.database.name`,
+    both default `trustguard`): its control plane creates the `v2` schema at
+    startup.
+
+  Check as each role with
+  `SELECT has_database_privilege(current_user, current_database(), 'CREATE');`.
+  This applies where the console and the TrustGuard control plane run (external
+  and saas); a hybrid install runs neither and needs no such grant.
 - **In-cluster Redis** (`redis`) is passwordless by default. Set
   `global.redis.password` / `global.redis.existingSecret.name` for a hosted /
   authenticated Redis; the chart stores it in the shared `redis-secrets` Secret

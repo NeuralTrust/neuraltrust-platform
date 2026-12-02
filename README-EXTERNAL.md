@@ -388,11 +388,17 @@ Who creates the PostgreSQL roles and databases depends on whose instance it is:
 - **A managed instance**: pre-create every role and database yourself. The Job is
   not rendered when `global.postgresql.host` names another instance, when `deploy`
   is false, or under IAM auth, so the chart never issues DDL against an instance
-  it does not own. Make each role the owner of its database. If the console's
-  role (`POSTGRES_USER` in `postgresql-secrets`) does not own its database,
-  grant it `CREATE ON DATABASE <db>`: its migrations create a schema, and
-  without the grant the console's `init-db` fails and the console does not
-  start. For Cloud SQL or AlloyDB with IAM database auth instead of passwords,
+  it does not own. Make each role the owner of its database. Two services
+  create a schema when they migrate, so a role of theirs that does not own its
+  database needs `GRANT CREATE ON DATABASE <db> TO <role>;`:
+  - the console's role (`POSTGRES_USER` in `postgresql-secrets`), which creates
+    `inventory`. Without the grant the console's `init-db` fails and the
+    console does not start.
+  - TrustGuard's role (`trustguard.database.user`, default `trustguard`), which
+    creates `v2`. Without the grant the TrustGuard control plane exits at
+    startup; on an upgrade the rollout stalls while the old pods keep serving.
+
+  For Cloud SQL or AlloyDB with IAM database auth instead of passwords,
   see
   [Optional IAM DB auth (GCP)](./SECRETS.md#full-secret-catalog).
 

@@ -4,6 +4,27 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Documentation
+
+- **Bring-your-own PostgreSQL: TrustGuard's role needs `CREATE` on its database
+  too.** The v4.6.2 note named only the console's role. Since chart v4.4.0
+  (TrustGuard v1.0.0), the TrustGuard control plane creates a `v2` schema at
+  startup (`CREATE SCHEMA IF NOT EXISTS v2`), as the role in
+  `trustguard.database.user`. A role that owns its database already has this,
+  as do the chart's in-cluster PostgreSQL and
+  `global.postgresql.managedBootstrap`. With a narrower pre-created role, the
+  new control-plane pod exits at startup: an upgrade stalls with the old pods
+  still serving, and a fresh install never becomes ready. Hybrid installs run
+  no TrustGuard control plane and are not affected.
+  - **Action needed** on your own PostgreSQL when the TrustGuard role does not
+    own its database: run `GRANT CREATE ON DATABASE <db> TO <role>;` as the
+    database owner or an admin, for TrustGuard as well as for the console.
+    Check with
+    `SELECT has_database_privilege(current_user, current_database(), 'CREATE');`
+    logged in as each role.
+  - Creating the schema in advance does not avoid the grant: PostgreSQL checks
+    `CREATE` on the database before it evaluates `IF NOT EXISTS`.
+
 ## [v4.6.2] — 2026-11-30
 
 ### Changed
