@@ -299,7 +299,6 @@ to start without it.
 | `data-plane-jwt-secret` | `DATA_PLANE_JWT_SECRET` | Auto-generated | JWT for Data Plane API auth. Rendered when data-plane-api is opted in (`global.products.dataPlane: true`), and in external and saas whatever that flag says, because the control plane reads it on the legacy Secret path |
 | `data-plane-jwt-secret` | `REDIS_URL` | Only with data-plane-api opted in and a Redis password | Evaluation-progress cache. Composed from `data-plane-api.dataPlane.components.api.redis.*`, then `global.redis`. Stored here only when the URL carries a password; without one (the in-cluster default, or a token login) it is configuration and data-plane-api gets it as a plain value. Pre-provisioned/`preserveExistingSecrets` setups set this key themselves. |
 | `openai-secrets` | `OPENAI_API_KEY` | No | OpenAI API key |
-| `google-secrets` | `GOOGLE_API_KEY` | No | No longer read. data-plane-api stopped using it in `v1.60.15` (chart v4.6.4): a team's Google LLM configuration needs its own API key, set in the console. The chart still mounts the key when the Secret exists; that wiring is due to be removed |
 | `resend-secrets` | `RESEND_API_KEY` | No | Resend email API key |
 
 ### Control Plane (external mode only)

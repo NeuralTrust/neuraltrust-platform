@@ -1259,11 +1259,10 @@ data-plane-api:
       # Secret leaves the variable unset rather than blocking the pod. The chart
       # does not create these; pre-create the ones you need.
       openaiApiKeySecretName: "openai-secrets"
-      googleApiKeySecretName: "google-secrets"
       resendApiKeySecretName: "resend-secrets"
       # Empty ⇒ the shared platform Secret (see global.platformSecret). Set this
       # to read the data-plane JWT from a Secret you manage instead. Unlike the
-      # three above, these refs are NOT optional: whatever you point this at must
+      # two above, these refs are NOT optional: whatever you point this at must
       # carry both DATA_PLANE_JWT_SECRET and REDIS_URL, or the api pod stops at
       # CreateContainerConfigError.
       dataPlaneJWTSecretName: ""

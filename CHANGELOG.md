@@ -4,6 +4,17 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Removed
+
+- **data-plane-api no longer gets `GOOGLE_API_KEY`.** The chart stops passing
+  it from the `google-secrets` Secret, and
+  `data-plane-api.dataPlane.secrets.googleApiKeySecretName` is gone. Since
+  data-plane-api `v1.60.15` (chart v4.6.4) the service does not read it: a
+  team's Google LLM configuration needs its own API key, set in the console.
+  A values file that still sets `googleApiKeySecretName` keeps installing, and
+  the key is ignored. You can delete `google-secrets` once no other workload of
+  yours uses it.
+
 ## [v4.7.0] — 2026-12-02
 
 ### Added
