@@ -4118,6 +4118,22 @@ Custom corporate CA certificate trust helpers.
 {{- end }}
 {{- end }}
 
+{{- /* Evaluation Jobs are created by data-plane-api at runtime, so they get
+       none of the Deployment's volumes or env. These tell the runner to mount
+       the same CA into each Job and point SSL_CERT_FILE and REQUESTS_CA_BUNDLE
+       at it. The Secret must exist in the Jobs namespace. */ -}}
+{{- define "neuraltrust-platform.customCaCert.jobEnv" -}}
+{{- with include "neuraltrust-platform.controlPlane.caSecretName" . }}
+{{- $ca := (default dict (default dict $.Values.global).customCaCert) }}
+- name: K8S_JOB_CUSTOM_CA_SECRET_NAME
+  value: {{ . | quote }}
+- name: K8S_JOB_CUSTOM_CA_SECRET_KEY
+  value: {{ $ca.key | default "ca.crt" | quote }}
+- name: K8S_JOB_CUSTOM_CA_MOUNT_PATH
+  value: {{ include "neuraltrust-platform.customCaCert.path" $ | quote }}
+{{- end }}
+{{- end }}
+
 {{/*
 Cloud identity helpers.
 

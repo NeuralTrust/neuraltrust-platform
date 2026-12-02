@@ -16,7 +16,7 @@ dependencies:
       - infrastructure
   # TrustTest evaluation API. Opt-in in every mode: global.products.dataPlane: true.
   - name: data-plane-api
-    version: 1.7.24
+    version: 1.7.25
     repository: file://./charts/data-plane-api
     tags:
       - neuraltrust

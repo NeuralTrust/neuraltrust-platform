@@ -28,7 +28,7 @@
 {{- $api := default dict .Values.dataPlane.components.api }}
 {{- $apiImage := default dict $api.image }}
 {{- $apiRepo := $apiImage.repository | default "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/data-plane-api" }}
-{{- $apiTag := $apiImage.tag | default "v1.60.16" }}
+{{- $apiTag := $apiImage.tag | default "v1.60.17" }}
 {{- $apiPull := $apiImage.pullPolicy | default "IfNotPresent" }}
 {{- /* The ClickHouse DDL ships inside the data-plane-api image, so it always matches
        the application version that reads it. Setting clickhouse.configmap.name opts
@@ -581,6 +581,7 @@ spec:
             value: {{ . | quote }}
           {{- end }}
           {{- end }}
+          {{- include "neuraltrust-platform.customCaCert.jobEnv" . | nindent 10 }}
           {{- end }}
           {{- if and .Values.dataPlane .Values.dataPlane.components .Values.dataPlane.components.api .Values.dataPlane.components.api.extraEnv }}
           {{- toYaml .Values.dataPlane.components.api.extraEnv | nindent 10 }}
