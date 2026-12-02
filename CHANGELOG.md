@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.7.1] — 2026-12-02
+
 ### Removed
 
 - **data-plane-api no longer gets `GOOGLE_API_KEY`.** The chart stops passing
