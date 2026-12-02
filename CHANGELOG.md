@@ -4,6 +4,27 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Added
+
+- **A dedicated signing key for control-plane tokens, opt-in.** Set
+  `global.controlPlaneTokenSigning.enabled: true` (external mode) to give
+  control-plane-api, the app and the watchdog's usage export one shared
+  `CONTROL_PLANE_TOKEN_SIGNING_KEY`, separate from `CONTROL_PLANE_JWT_SECRET`.
+  - Tokens signed with it carry `iss`, `aud` and a short `exp`.
+  - control-plane-api accepts the issuers in
+    `global.controlPlaneTokenSigning.allowedIssuers` (default `app,watchdog`)
+    and keeps accepting legacy tokens.
+  - The key is generated into `platform-secrets`, or into
+    `control-plane-secrets` when the shared Secret is off.
+  - Readers reference it as optional, so a missing key falls back to the
+    legacy format.
+
+  Off by default. Turn it on only with a control-plane-api image that verifies
+  these tokens: once the app holds the key, it stops signing with the legacy
+  secret, and an older control-plane-api rejects its tokens. In hybrid, point
+  the watchdog at the hosted control plane's key with
+  `watchdog.usageExport.controlPlaneTokenSigningKey.existingSecret`.
+
 ## [v4.6.4] — 2026-12-02
 
 ### Documentation

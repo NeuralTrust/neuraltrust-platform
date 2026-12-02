@@ -4548,6 +4548,13 @@ sessions: one value for both signing and encryption is key reuse. Uses the
 `install` policy because the app has a committed default, and replacing that
 default on a live install would make every already-encrypted row undecryptable.
 
+CONTROL_PLANE_TOKEN_SIGNING_KEY — signs control-plane-api tokens that carry
+iss/aud/exp, separately from CONTROL_PLANE_JWT_SECRET. The app and the watchdog's
+usage export mint with it, and control-plane-api verifies with it. Emitted only
+when global.controlPlaneTokenSigning.enabled is on, so an install that never
+opted in carries no copy. Readers reference it `optional`: a missing key leaves
+every service on the legacy token format, which still works.
+
 DATACORE_SERVICE_TOKEN — DataBridge presents it as X-Service-Token on every
 enrolment introspection and telemetry exchange, and DataCore compares it against
 ENROLMENT_INTROSPECTION_TOKEN with a constant-time equality check. The two names
@@ -4572,6 +4579,7 @@ APP_ENCRYPTION_KEY: {legacyName: alertengine-secrets, legacyKey: APP_ENCRYPTION_
 JWT_SECRET: {legacyName: firewall-secrets, legacyKey: JWT_SECRET, generate: random, length: 64, requires: firewall}
 DATA_PLANE_JWT_SECRET: {legacyName: data-plane-jwt-secret, legacyKey: DATA_PLANE_JWT_SECRET, generate: random, length: 64, requires: external dataPlane watchdog}
 CONTROL_PLANE_JWT_SECRET: {legacyName: control-plane-secrets, legacyKey: CONTROL_PLANE_JWT_SECRET, generate: random, length: 64, requires: external watchdog}
+CONTROL_PLANE_TOKEN_SIGNING_KEY: {legacyName: control-plane-secrets, legacyKey: CONTROL_PLANE_TOKEN_SIGNING_KEY, generate: random, length: 64, requires: controlPlaneTokenSigning}
 AUTH_SECRET: {legacyName: control-plane-secrets, legacyKey: AUTH_SECRET, generate: random, length: 64, requires: external}
 MCP_OAUTH_CLIENT_SECRET: {legacyName: control-plane-secrets, legacyKey: MCP_OAUTH_CLIENT_SECRET, generate: random, length: 64, requires: mcpOAuth}
 MCP_OAUTH_SIGNING_KEY: {legacyName: control-plane-secrets, legacyKey: MCP_OAUTH_SIGNING_KEY, generate: adopt, requires: mcpOAuth}
@@ -4680,6 +4688,9 @@ templates/shared-platform-secret.yaml and the secrets generator.
 {{- if eq (include "neuraltrust-platform.agentgatewayM2m.enabled" .) "true" }}
   {{- $shapes = append $shapes "agentgatewayM2m" }}
 {{- end }}
+{{- if eq (include "neuraltrust-platform.controlPlaneTokenSigning.enabled" .) "true" }}
+  {{- $shapes = append $shapes "controlPlaneTokenSigning" }}
+{{- end }}
 {{- /* Watchdog usage export calls both the control-plane and data-plane APIs, so
        it needs their signing keys even in a hybrid install that hosts neither. */}}
 {{- $wd := default dict .Values.watchdog }}
@@ -4687,6 +4698,37 @@ templates/shared-platform-secret.yaml and the secrets generator.
   {{- $shapes = append $shapes "watchdog" }}
 {{- end }}
 {{- join " " $shapes }}
+{{- end }}
+
+{{/*
+Whether control-plane tokens use the dedicated signing key
+(global.controlPlaneTokenSigning.enabled). "true" or nothing.
+
+External mode only: in hybrid the control-plane API is hosted elsewhere, so a key
+this release generated would match nothing. The flag is read with boolish
+because a string "false" from Flux valuesFrom or --set-string would otherwise
+turn it on.
+*/}}
+{{- define "neuraltrust-platform.controlPlaneTokenSigning.enabled" -}}
+{{- $cfg := default dict (default dict .Values.global).controlPlaneTokenSigning -}}
+{{- if and (eq (include "neuraltrust-platform.boolish" (dict "value" $cfg.enabled "default" false)) "true") (eq (include "neuraltrust-platform.isExternal" .) "true") -}}
+true
+{{- end -}}
+{{- end }}
+
+{{/*
+The `iss` values control-plane-api accepts on tokens signed with the dedicated
+key, as a comma-separated list with blanks dropped. Defaults to the two minters
+this chart can deploy: the app and the watchdog's usage export.
+*/}}
+{{- define "neuraltrust-platform.controlPlaneTokenSigning.allowedIssuers" -}}
+{{- $cfg := default dict (default dict .Values.global).controlPlaneTokenSigning -}}
+{{- $raw := $cfg.allowedIssuers | default "app,watchdog" | toString -}}
+{{- $issuers := list -}}
+{{- range $issuer := splitList "," $raw -}}
+  {{- with trim $issuer }}{{- $issuers = append $issuers . }}{{- end -}}
+{{- end -}}
+{{- join "," $issuers -}}
 {{- end }}
 
 {{/*

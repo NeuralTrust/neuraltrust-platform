@@ -271,6 +271,13 @@ usageExport:
   controlPlaneJwtSecret:
     existingSecret: ""
     secretKey: ""
+  # The dedicated control-plane token key. Empty ⇒ follow
+  # global.controlPlaneTokenSigning. Set existingSecret to read the key from your
+  # own Secret, e.g. one holding a hosted control plane's key in hybrid.
+  # secretKey defaults to CONTROL_PLANE_TOKEN_SIGNING_KEY.
+  controlPlaneTokenSigningKey:
+    existingSecret: ""
+    secretKey: ""
   # Automatic per-team target discovery (default true). Set false to export
   # data-plane-only counters without querying control-plane-api.
   targetDiscovery: true

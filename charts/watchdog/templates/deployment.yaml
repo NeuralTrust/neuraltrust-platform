@@ -203,6 +203,24 @@ spec:
                   {{- else }}
                   {{- include "neuraltrust-platform.secretRef" (dict "ctx" . "logical" "CONTROL_PLANE_JWT_SECRET") | nindent 18 }}
                   {{- end }}
+            {{- /* The dedicated control-plane token key. With it, usage export
+                   signs its discovery token with iss/aud/exp; without it, the
+                   legacy token is sent unchanged. An operator Secret wins (the
+                   way to reach a hosted control plane from hybrid); otherwise it
+                   follows global.controlPlaneTokenSigning. */}}
+            {{- $cpSigning := default dict .Values.usageExport.controlPlaneTokenSigningKey }}
+            {{- if or $cpSigning.existingSecret (eq (include "neuraltrust-platform.controlPlaneTokenSigning.enabled" .) "true") }}
+            - name: CONTROL_PLANE_TOKEN_SIGNING_KEY
+              valueFrom:
+                secretKeyRef:
+                  {{- if $cpSigning.existingSecret }}
+                  name: {{ $cpSigning.existingSecret }}
+                  key: {{ $cpSigning.secretKey | default "CONTROL_PLANE_TOKEN_SIGNING_KEY" }}
+                  {{- else }}
+                  {{- include "neuraltrust-platform.secretRef" (dict "ctx" . "logical" "CONTROL_PLANE_TOKEN_SIGNING_KEY") | nindent 18 }}
+                  {{- end }}
+                  optional: true
+            {{- end }}
             {{- end }}
             {{- include "neuraltrust-watchdog.proxyEnv" . | nindent 12 }}
             {{- include "neuraltrust-platform.customCaCert.env" (dict "runtime" "go" "ctx" .) | nindent 12 }}
