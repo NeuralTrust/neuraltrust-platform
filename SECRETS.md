@@ -318,6 +318,7 @@ after first login when possible. Empty defaults leave the feature off.
 |---|---|---|---|
 | `<your-name>` (caller-controlled) | `ONPREM_SUPERADMIN_EMAIL` / `ONPREM_SUPERADMIN_PASSWORD` (override via `emailKey` / `passwordKey`) | Only when `global.superadmin.existingSecret.name` is set | Bootstrap admin for control-plane-app. Chart does not create this Secret. |
 | `control-plane-secrets` | `CONTROL_PLANE_JWT_SECRET` | Auto-generated | JWT for Control Plane API auth |
+| `control-plane-secrets` | `CONTROL_PLANE_TOKEN_SIGNING_KEY` | Only with `global.controlPlaneTokenSigning.enabled` | Dedicated key for control-plane-api tokens that carry `iss`/`aud`/`exp`. Auto-generated, at least 32 bytes, and never equal to `CONTROL_PLANE_JWT_SECRET`. Read here only when `platform-secrets` is out of play. Readers reference it `optional`: without it, every service keeps the legacy token format |
 | `control-plane-secrets` | `FIREWALL_JWT_SECRET` | No | JWT for firewall service |
 | `control-plane-secrets` | `FIREWALL_API_URL` | No | Firewall base URL for the app. Written only when `controlPlane.secrets.firewallApiUrl` is set (a value already in the live Secret is kept); the chart does not derive it |
 | `control-plane-secrets` | `OPENAI_API_KEY` | No | OpenAI API key; written only when `controlPlane.secrets.openaiApiKey` is set (a value already in the live Secret is kept) |
@@ -1049,6 +1050,7 @@ Resolution order per key: `global.platformSecret.values` → live `platform-secr
 | `JWT_SECRET` | `firewall-secrets` / `JWT_SECRET` | generated | when this release deploys the firewall. An external firewall's key comes from `global.firewall.existingSecret` |
 | `DATA_PLANE_JWT_SECRET` | `data-plane-jwt-secret` / `DATA_PLANE_JWT_SECRET` | generated | external, data plane |
 | `CONTROL_PLANE_JWT_SECRET` | `control-plane-secrets` / `CONTROL_PLANE_JWT_SECRET` | generated | external |
+| `CONTROL_PLANE_TOKEN_SIGNING_KEY` | `control-plane-secrets` / `CONTROL_PLANE_TOKEN_SIGNING_KEY` | generated | external, when `global.controlPlaneTokenSigning.enabled` is on |
 | `AUTH_SECRET` | `control-plane-secrets` / `AUTH_SECRET` | generated | external |
 | `AUTH_JWT_HS256_SECRET` | `datacore-secrets` / `AUTH_JWT_HS256_SECRET` | generated | external |
 | `AUTH_JWT_SECRET` | `alertengine-secrets` / `AUTH_JWT_SECRET` | generated | external |

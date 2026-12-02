@@ -591,6 +591,13 @@ spec:
           valueFrom:
             secretKeyRef:
               {{- include "neuraltrust-platform.secretRef" (dict "ctx" . "logical" "CONTROL_PLANE_JWT_SECRET") | nindent 14 }}
+        {{- if eq (include "neuraltrust-platform.controlPlaneTokenSigning.enabled" .) "true" }}
+        - name: CONTROL_PLANE_TOKEN_SIGNING_KEY
+          valueFrom:
+            secretKeyRef:
+              {{- include "neuraltrust-platform.secretRef" (dict "ctx" . "logical" "CONTROL_PLANE_TOKEN_SIGNING_KEY") | nindent 14 }}
+              optional: true
+        {{- end }}
         - name: DATA_PLANE_API_URL
           value: "{{ $dataPlaneApiUrl }}"
         - name: DATA_PLANE_JWT_SECRET
