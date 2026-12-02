@@ -581,6 +581,7 @@ spec:
             value: {{ . | quote }}
           {{- end }}
           {{- end }}
+          {{- include "neuraltrust-platform.customCaCert.jobEnv" . | nindent 10 }}
           {{- end }}
           {{- if and .Values.dataPlane .Values.dataPlane.components .Values.dataPlane.components.api .Values.dataPlane.components.api.extraEnv }}
           {{- toYaml .Values.dataPlane.components.api.extraEnv | nindent 10 }}
