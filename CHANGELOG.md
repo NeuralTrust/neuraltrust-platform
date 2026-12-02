@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.7.0] — 2026-12-02
+
 ### Added
 
 - **A dedicated signing key for control-plane tokens, opt-in.** Set
