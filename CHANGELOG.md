@@ -50,6 +50,33 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [v4.6.4] — 2026-12-02
 
+### Changed
+
+> Added after publication: v4.6.4 also moved the default images below, and its
+> original notes listed only the documentation change. No values change.
+
+- **Default images.** TrustGuard `v1.7.0` (was `v1.6.3`), TrustGate `v1.2.0`
+  (was `v1.1.0`), the console `v3.10.1` (was `v3.9.0`), control-plane-api
+  `v1.31.9` (was `v1.31.8`), data-plane-api `v1.60.16` (was `v1.60.14`) and
+  Firewall `v2.55.4` (was `v2.55.3`). None of them adds a database migration.
+  - TrustGuard, TrustGate, control-plane-api, data-plane-api and Firewall
+    record the client's address on their request spans.
+  - The console adds a **When a detector can't run** setting to TrustGuard
+    (Block, the default, or Allow and log). TrustGate traffic keeps following
+    TrustGate's own setting.
+  - control-plane-api and data-plane-api redact more secrets from logs and
+    traces, and control-plane-api accepts a red-teaming target token only when
+    it matches a registered, active token.
+  - The console's build updates `minimatch` (CVE-2026-140008).
+- **data-plane-api no longer falls back to the platform Google key.** A team's
+  Google LLM configuration without its own API key used to borrow
+  `GOOGLE_API_KEY` from the `google-secrets` Secret. Since data-plane-api
+  `v1.60.15` that configuration is refused, so evaluations that relied on the
+  platform key fail.
+  - **Action needed** if a team's Google LLM configuration has no API key of
+    its own: add the key to that configuration in the console. data-plane-api
+    no longer reads `GOOGLE_API_KEY`.
+
 ### Documentation
 
 - **Bring-your-own PostgreSQL: TrustGuard's role needs `CREATE` on its database
