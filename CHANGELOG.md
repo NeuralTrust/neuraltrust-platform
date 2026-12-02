@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.6.5] — 2026-12-02
+
 ### Fixed
 
 - **`global.customCaCert` now reaches the evaluation Jobs.** With
