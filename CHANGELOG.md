@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.8.0] — 2026-12-03
+
 ### Added
 
 - **A `dlp` Firewall worker, on by default when the Firewall runs in-cluster.**
