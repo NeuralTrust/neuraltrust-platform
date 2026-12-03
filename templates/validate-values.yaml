@@ -74,6 +74,7 @@ no Kubernetes resource when validation succeeds.
 {{- /* Same for the raw-telemetry knob — a typo must not silently keep
        writing payloads to Postgres (or the other way around). */ -}}
 {{- $_ := include "neuraltrust-platform.telemetry.raw" . -}}
+{{- $_ := include "neuraltrust-platform.telemetry.rawRetention" . -}}
 {{- /* postgres-less hybrid (raw=remote) is parked: DataCore has no
        self-report channel for raw residency, so the path is gated off
        until Runtime decides how operators set it. Flip the escape hatch

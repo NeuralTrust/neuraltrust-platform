@@ -28,7 +28,7 @@ your environment. For the default hosted-control-plane path, see the
 - A Kubernetes cluster with an ingress controller, and Helm 3.8+ for OCI installs
 - **3 nodes of 8 vCPU / 16 GiB** (`c6i.2xlarge`, `Standard_F8s_v2`,
 `c4-highcpu-8`) with the NeuralTrust-hosted Firewall, the default. With the
-Firewall in-cluster, 4 × 8 vCPU / 32 GiB, or 3 × 8 vCPU / 16 GiB plus 2 L4 GPU
+Firewall in-cluster, 4 × 8 vCPU / 32 GiB, or 3 × 8 vCPU / 16 GiB plus 3 L4 GPU
 nodes on GPU. Turn cluster autoscaling on. External adds the control plane, ClickHouse, ClickStack
 collector, DataCore, and AlertEngine on top of the data path. See
 [docs/sizing.md](./docs/sizing.md)
@@ -226,7 +226,7 @@ contains:
 | `trustguard-control-plane`                                                                                                   | Policy and admin API                                        |
 | `trustguard-data-plane`                                                                                                      | `/v1/guard` evaluation runtime                              |
 | `firewall`                                                                                                                   | NeuralTrust Firewall model server, only with `global.firewall.deploy: true` |
-| `prompt-jailbreak-worker`, `toxicity-worker`, `indirect-prompt-injections-worker`, `topic-guard-worker`, `complexity-worker` | Per-detector Firewall workers, only with `global.firewall.deploy: true` |
+| `prompt-jailbreak-worker`, `toxicity-worker`, `indirect-prompt-injections-worker`, `topic-guard-worker`, `complexity-worker`, `dlp-worker`, `multiturn-guard-worker` | Per-detector Firewall workers, only with `global.firewall.deploy: true` |
 
 By default TrustGuard calls the NeuralTrust-hosted Firewall over outbound HTTPS
 (`firewall.neuraltrust.ai` or `firewall.us.neuraltrust.ai`, or Private Service

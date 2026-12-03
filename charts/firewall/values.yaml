@@ -172,6 +172,63 @@ firewall:
           memory: 5Gi
       extraEnv: []
       extraEnvFrom: []
+    # Serves the gateway's /v1/dlp, which TrustGuard's DLP detectors call.
+    # TrustGuard v1.10.0 and later run every DLP detector this way, so without
+    # this worker they cannot run and, with guards failing closed, apply their
+    # action. Its weights (~1.1 GB) are baked into the worker image, like
+    # topic-guard's, so it gets the same 5Gi ceiling.
+    dlp:
+      enabled: true
+      module: src.workers.dlp.app:app
+      # Two replicas: guards fail closed by default, so a lone pod lost to a node
+      # failure would block every request a DLP detector checks. With
+      # global.highAvailability.podDisruptionBudget on, a drain also keeps one up.
+      # A Recreate rollout (workerDefaults.deploymentStrategy) still stops both
+      # while the new image starts. A worker's autoscaling block
+      # replaces workerDefaults.autoscaling whole.
+      replicas: 2
+      autoscaling:
+        enabled: false
+        minReplicas: 2
+        maxReplicas: 3
+        targetCPUUtilizationPercentage: 80
+      resources:
+        requests:
+          cpu: "1"
+          memory: 3Gi
+        limits:
+          cpu: "2"
+          memory: 5Gi
+      extraEnv: []
+      extraEnvFrom: []
+    # Serves the gateway's /v1/multiturn-guard, which TrustGuard's multi-turn
+    # guard calls to score a conversation across turns. Without it that
+    # detector cannot run and, with guards failing closed, applies its action.
+    # Its ~1.1 GB encoder is baked into the worker image; same ceiling as dlp.
+    multiturn-guard:
+      enabled: true
+      module: src.workers.multiturn_guard.app:app
+      # Two replicas: guards fail closed by default, so a lone pod lost to a node
+      # failure would block every request a multi-turn detector checks. With
+      # global.highAvailability.podDisruptionBudget on, a drain also keeps one up.
+      # A Recreate rollout (workerDefaults.deploymentStrategy) still stops both
+      # while the new image starts. A worker's autoscaling block
+      # replaces workerDefaults.autoscaling whole.
+      replicas: 2
+      autoscaling:
+        enabled: false
+        minReplicas: 2
+        maxReplicas: 3
+        targetCPUUtilizationPercentage: 80
+      resources:
+        requests:
+          cpu: "1"
+          memory: 3Gi
+        limits:
+          cpu: "2"
+          memory: 5Gi
+      extraEnv: []
+      extraEnvFrom: []
   # --- Redis cache ---
   # Recommended: backs the firewall's model-score caches with Redis so every
   # replica shares what any of them computed. Optional, the firewall works
