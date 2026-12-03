@@ -98,10 +98,11 @@ least two nodes higher to add capacity as load grows.
 | Scenario | Firewall on CPU | Firewall on GPU |
 |---|---|---|
 | Hybrid, all products or TrustGuard only, hosted Firewall (default) | **2** × 8 vCPU / 16 GiB | — (no Firewall here) |
-| Hybrid, all products, in-cluster Firewall | **3** × 8 vCPU / 32 GiB | **2** × 8 vCPU / 16 GiB + **2** × L4 GPU nodes |
-| Hybrid, TrustGuard only, in-cluster Firewall | **3** × 8 vCPU / 16 GiB | **2** × 8 vCPU / 16 GiB + **2** × L4 GPU nodes |
+| Hybrid, all products, in-cluster Firewall | **3** × 8 vCPU / 32 GiB | **2** × 8 vCPU / 16 GiB + **3** × L4 GPU nodes |
+| Hybrid, TrustGuard only, in-cluster Firewall | **3** × 8 vCPU / 32 GiB | **2** × 8 vCPU / 16 GiB + **2** × L4 GPU nodes |
 | Hybrid, TrustGate only | **2** × 8 vCPU / 16 GiB | — |
-| External or SaaS | **4** × 8 vCPU / 32 GiB | **3** × 8 vCPU / 16 GiB + **2** × L4 GPU nodes |
+| External or SaaS, hosted Firewall (default) | **3** × 8 vCPU / 16 GiB | — (no Firewall here) |
+| External or SaaS, in-cluster Firewall | **4** × 8 vCPU / 32 GiB | **3** × 8 vCPU / 16 GiB + **3** × L4 GPU nodes |
 
 8 vCPU / 32 GiB: AWS `m6i.2xlarge`, Azure `Standard_D8s_v5`, GCP
 `e2-standard-8`. 8 vCPU / 16 GiB: AWS `c6i.2xlarge`, Azure `Standard_F8s_v2`,

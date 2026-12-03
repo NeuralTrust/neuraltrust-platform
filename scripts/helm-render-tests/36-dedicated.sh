@@ -106,6 +106,21 @@ assert_contains "$out36_saas" 'name: agentgateway-env-vars' \
   "saas baseline: renders the TrustGate env ConfigMap"
 assert_not_contains "$out36_saas" 'REDIS_KEY_SCOPE' \
   "saas: Redis keys keep their unscoped names"
+# A TrustGuard plane shares the same Redis database: v2 keys and the cache-event
+# channels (v1, and v2 as the same name plus ":v2") carry the namespace.
+out36_guard="$TMP/scenario-dedicated-trustguard.yaml"
+render_dedicated "$out36_guard" --set global.products.trustgate=false --set global.products.trustguard=true \
+  --set trustguard.configSync.existingSecret.name=trustguard-abc-credentials \
+  --set trustguard.ingress.dataPlane.host=acme.guard.dev.example.com \
+  --set trustguard.firewall.jwtExistingSecret.name=trustguard-abc-credentials
+assert_contains "$out36_guard" 'TRUSTGUARD_V2_REDIS_KEY_PREFIX: "dp-abc:"' \
+  "dedicated trustguard: v2 Redis keys are prefixed with the plane's namespace"
+assert_contains "$out36_guard" 'REDIS_EVENTS_CHANNEL: "dp-abc:collector_events"' \
+  "dedicated trustguard: cache events use the plane's own channel"
+for _shape in "$out36_hybrid" "$out36_saas"; do
+  assert_not_contains "$_shape" 'TRUSTGUARD_V2_REDIS_KEY_PREFIX|REDIS_EVENTS_CHANNEL' \
+    "non-dedicated: TrustGuard keeps its unscoped Redis keys and channel"
+done
 assert_contains "$out36" 'TRUSTGUARD_BASE_URL: "http://trustguard-data.trustguard.svc.cluster.local:8081"' \
   "dedicated: the plane calls the TrustGuard the controller names"
 assert_contains "$out36" 'name: TRUSTGUARD_CLIENT_SECRET'$'\n''          valueFrom:'$'\n''            secretKeyRef:'$'\n''              name: trustgate-abc-credentials' \

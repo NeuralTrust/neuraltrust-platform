@@ -20,10 +20,11 @@ metadata:
   labels:
     {{- include "neuraltrust-watchdog.labels" . | nindent 4 }}
 rules:
-  # `namespaces` is required by the tenant_discovery check kind, which
-  # enumerates tenant namespaces by label selector. Cluster-wide mode
-  # implies opting in to that capability — it's a strict superset of
-  # the namespace-scoped variant below.
+  # Cluster-wide mode reads `namespaces` on top of the namespace-scoped
+  # variant below, so checks can target workloads in any namespace. No
+  # shipped check kind needs it any more (tenant_discovery, which listed
+  # tenant namespaces, is retired); it stays so upgrading keeps the
+  # permissions an existing install already granted.
   - apiGroups: [""]
     resources: [namespaces]
     verbs: [get, list, watch]

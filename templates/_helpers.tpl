@@ -162,7 +162,30 @@ TrustGuard v0.37.1+, which read them when no exporters file is present.
 
 {{- define "neuraltrust-platform.telemetry.rawExporters" -}}
 {{- $type := include "neuraltrust-platform.telemetry.rawExporter" . -}}
+{{- $retention := include "neuraltrust-platform.telemetry.rawRetention" . -}}
+{{- if and (eq $type "postgres") $retention -}}
+[{"name":{{ printf "raw-%s" $type | quote }},"type":{{ $type | quote }},"settings":{"retention":{{ $retention | quote }}}}]
+{{- else -}}
 [{"name":{{ printf "raw-%s" $type | quote }},"type":{{ $type | quote }}}]
+{{- end -}}
+{{- end }}
+
+{{/*
+How long TrustGate and TrustGuard keep raw records in the local Postgres store
+(global.telemetry.raw=local), as the exporter's `retention` setting. Empty keeps
+the services' default of 90 days and renders nothing. Whole hours ("2160h") or
+"0" (keep every record): TrustGuard refuses a retention under one hour, so the
+render rejects anything finer rather than letting the pod fail to start.
+*/}}
+{{- define "neuraltrust-platform.telemetry.rawRetention" -}}
+{{- $telemetry := default dict (default dict .Values.global).telemetry -}}
+{{- $retention := $telemetry.rawRetention | default "" | toString | trim -}}
+{{- if $retention -}}
+{{- if not (regexMatch "^(0|[1-9][0-9]*h)$" $retention) -}}
+{{- fail (printf "global.telemetry.rawRetention must be whole hours such as \"2160h\" (90 days), or \"0\" to keep every record; got %q" $retention) -}}
+{{- end -}}
+{{- $retention -}}
+{{- end -}}
 {{- end }}
 
 {{/*
@@ -3253,7 +3276,7 @@ when rendering inside the firewall subchart.
   "dataagent" "dataagent-trustguard"
   "clickstack-collector" "firewall" "neuraltrust-watchdog"
   "toxicity-worker" "indirect-prompt-injections-worker" "prompt-jailbreak-worker"
-  "complexity-worker" "topic-guard-worker") -}}
+  "complexity-worker" "topic-guard-worker" "dlp-worker") -}}
 {{- $entries = append $entries (include "neuraltrust-platform.otelCollector.fullname" .) -}}
 {{- $entries = append $entries (include "neuraltrust-platform.clickstackEgress.fullname" .) -}}
 {{- $fw := .Values.firewall -}}

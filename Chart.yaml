@@ -30,7 +30,7 @@ dependencies:
       - v2
   # Control-plane App/UI — external only.
   - name: control-plane-app
-    version: 0.1.84
+    version: 0.1.85
     repository: file://./charts/control-plane-app
     tags:
       - neuraltrust
@@ -38,28 +38,28 @@ dependencies:
   # TrustGate (values: agentgateway; K8s: agentgateway-*). Hybrid gated by
   # global.products.trustgate.
   - name: agentgateway
-    version: 0.1.99
+    version: 0.1.100
     repository: file://./charts/agentgateway
     tags:
       - neuraltrust
       - v2
   # TrustGuard. Hybrid gated by global.products.trustguard.
   - name: trustguard
-    version: 0.1.82
+    version: 0.1.83
     repository: file://./charts/trustguard
     tags:
       - neuraltrust
       - v2
   # DataAgent (hybrid; agentgateway.dataagent / trustguard.dataagent).
   - name: dataagent
-    version: 0.1.25
+    version: 0.1.26
     repository: file://./charts/dataagent
     tags:
       - neuraltrust
       - v2
   # DataCore — v2 external only.
   - name: datacore
-    version: 0.1.43
+    version: 0.1.44
     repository: file://./charts/datacore
     tags:
       - neuraltrust
@@ -88,7 +88,7 @@ dependencies:
       - v2
   # AlertEngine — v2 external only.
   - name: alertengine
-    version: 0.1.26
+    version: 0.1.27
     repository: file://./charts/alertengine
     tags:
       - neuraltrust
@@ -102,7 +102,7 @@ dependencies:
       - neuraltrust
   # Watchdog — optional self-monitoring/self-healing.
   - name: watchdog
-    version: 0.3.35
+    version: 0.3.36
     repository: file://./charts/watchdog
     condition: watchdog.enabled
     tags:

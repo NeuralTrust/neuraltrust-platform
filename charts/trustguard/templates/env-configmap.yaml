@@ -45,6 +45,14 @@ data:
   {{- $cachePubSub := true }}
   {{- if hasKey .Values.redis "enableCachePubSub" }}{{- $cachePubSub = .Values.redis.enableCachePubSub }}{{- end }}
   ENABLE_CACHE_PUBSUB: {{ $cachePubSub | quote }}
+  {{- if eq (include "neuraltrust-platform.isDedicated" .) "true" }}
+  # Dedicated planes share one Redis database. The namespace keeps each plane's
+  # v2 keys and both cache-event channels apart (the v2 channel is this one plus
+  # ":v2"). No braces in the prefix, so the keys' own {hash tags} still pick the
+  # slot. TrustGuard has no prefix for v1 keys, which stay unscoped.
+  TRUSTGUARD_V2_REDIS_KEY_PREFIX: {{ printf "%s:" .Release.Namespace | quote }}
+  REDIS_EVENTS_CHANNEL: {{ printf "%s:collector_events" .Release.Namespace | quote }}
+  {{- end }}
   {{- else }}
   # v2 external: each service points at its own PostgreSQL role/database, but
   # shares the endpoint. Host/port/sslMode fall back to `global.postgresql`, then

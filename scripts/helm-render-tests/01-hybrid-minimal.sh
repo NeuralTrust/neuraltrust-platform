@@ -144,6 +144,15 @@ assert_not_contains "$out1" 'TELEMETRY_EXPORTERS_RAW: .*raw-otlp' \
   "hybrid: raw payloads stay in local Postgres, not OTLP"
 assert_contains "$out1" 'TELEMETRY_EXPORTERS_FILE: ""' \
   "hybrid: exporters file is empty so env vars are the only source"
+assert_not_contains "$out1" 'TELEMETRY_EXPORTERS_RAW: .*retention' \
+  "hybrid: raw retention is left to the services' 90-day default"
+out1r="$TMP/scenario-hybrid-raw-retention.yaml"
+render_default "$out1r" --set-string global.telemetry.rawRetention=4320h
+assert_occurrences "$out1r" 'TELEMETRY_EXPORTERS_RAW: .*raw-postgres.*settings.*retention.*4320h' 2 \
+  "hybrid: rawRetention reaches the TrustGate and TrustGuard postgres exporters"
+assert_render_fails_with 'global.telemetry.rawRetention must be whole hours' \
+  "rawRetention under an hour is rejected before TrustGuard refuses it" \
+  --set-string global.telemetry.rawRetention=30m
 
 # Plan/tier limiting is SaaS metering with no entitlement source on a customer
 # cluster, and the binaries default it ON — so the key must be rendered false,
@@ -248,3 +257,11 @@ assert_not_contains "$out1c2" 'name: postgresql-secrets' \
   "experimental raw=remote: postgresql-secrets is not rendered"
 assert_contains "$out1c2" 'STORE_BACKEND: "none"' \
   "experimental raw=remote: DataAgent store is none"
+out1c3="$TMP/scenario-hybrid-raw-remote-retention.yaml"
+render_default "$out1c3" \
+  --set global.telemetry.raw=remote \
+  --set global.telemetry.rawRemoteExperimental=true \
+  --set global.products.dataPlane=false \
+  --set-string global.telemetry.rawRetention=4320h
+assert_not_contains "$out1c3" 'TELEMETRY_EXPORTERS_RAW: .*retention' \
+  "experimental raw=remote: rawRetention has no local store to apply to"

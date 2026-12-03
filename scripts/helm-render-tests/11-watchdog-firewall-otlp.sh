@@ -82,7 +82,7 @@ assert_not_contains "$out10b2" 'PROMPT_MODERATION_WORKER_URL|RESPONSE_JAILBREAK_
   "firewall workers: no URLs for the retired workers"
 if ! ruby -ryaml -e '
   docs = YAML.load_stream(File.read(ARGV[0])).compact
-  { "topic-guard-worker" => 2, "prompt-jailbreak-worker" => 2, "toxicity-worker" => 1 }.each do |name, want|
+  { "topic-guard-worker" => 2, "prompt-jailbreak-worker" => 2, "dlp-worker" => 2, "toxicity-worker" => 1 }.each do |name, want|
     d = docs.find { |x| x["kind"] == "Deployment" && x.dig("metadata", "name") == name }
     abort "#{name} missing" if d.nil?
     got = d.dig("spec", "replicas")
@@ -92,7 +92,7 @@ if ! ruby -ryaml -e '
   red "FAIL: firewall worker replica defaults"
   exit 1
 fi
-green "ok  - topic-guard and prompt-jailbreak default to 2 replicas"
+green "ok  - topic-guard, prompt-jailbreak and dlp default to 2 replicas"
 assert_contains "$out10b2" 'name: indirect-prompt-injections-worker' \
   "firewall workers: IPI present"
 assert_contains "$out10b2" 'src.workers.indirect_prompt_injections.app:app' \
@@ -114,6 +114,13 @@ assert_contains "$out10b2" 'src.workers.complexity.app:app' \
   "firewall workers: complexity module arg"
 assert_contains "$out10b2" 'COMPLEXITY_WORKER_URL: "http://complexity-worker:80"' \
   "firewall workers: complexity worker URL in ConfigMap"
+# TrustGuard runs every DLP detector on the firewall's /v1/dlp (v1.10.0+).
+assert_contains "$out10b2" 'name: dlp-worker' \
+  "firewall workers: dlp present"
+assert_contains "$out10b2" 'src.workers.dlp.app:app' \
+  "firewall workers: dlp module arg"
+assert_contains "$out10b2" 'DLP_WORKER_URL: "http://dlp-worker:80"' \
+  "firewall workers: dlp worker URL in ConfigMap"
 
 blue "==> Scenario 10b3: TrustGate complexity scoring wiring"
 out10b3="$TMP/scenario-firewall-complexity-wiring.yaml"

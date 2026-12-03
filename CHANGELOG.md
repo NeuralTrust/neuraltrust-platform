@@ -4,6 +4,53 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Added
+
+- **A `dlp` Firewall worker, on by default when the Firewall runs in-cluster.**
+  From TrustGuard `v1.10.0`, every DLP detector runs on the Firewall's `/v1/dlp`
+  model, and TrustGuard migrates existing DLP detectors onto it on startup.
+  Until now the in-cluster Firewall had no worker behind that path. The new
+  `dlp-worker` runs two replicas, because guards now fail closed and a lone pod
+  lost to a node failure would block every request a DLP detector checks. A
+  rollout still restarts both at once (`Recreate`). Each replica requests 1 vCPU / 3 GiB with a 5 GiB limit, plus one GPU
+  share with `values-dataplane-gpu.yaml.example`. Installs on the hosted
+  Firewall (`global.firewall.deploy` unset) render no change. To leave it out,
+  set `firewall.firewall.workers.dlp.enabled: false`; DLP detectors then cannot
+  run. [`docs/sizing.md`](docs/sizing.md) has the new totals: all products now
+  need three L4 nodes at four MPS clients per GPU, and a TrustGuard-only
+  in-cluster Firewall on CPU needs 32 GiB nodes.
+- **`global.telemetry.rawRetention`** sets how long TrustGate and TrustGuard
+  keep raw records in the local Postgres store (`global.telemetry.raw: local`).
+  Whole hours such as `"4320h"`, or `"0"` to keep every record. Empty, the
+  default, keeps 90 days and renders nothing new.
+- **Dedicated TrustGuard planes scope their Redis use to the namespace.**
+  `TRUSTGUARD_V2_REDIS_KEY_PREFIX` and `REDIS_EVENTS_CHANNEL` carry the release
+  namespace, as `REDIS_KEY_SCOPE` already does for TrustGate, so planes sharing
+  one Redis database no longer share TrustGuard v2 keys or cache-event channels.
+  TrustGuard has no prefix for its v1 keys, which stay shared. Other modes are
+  unchanged.
+
+### Changed
+
+- **Default images:** control-plane-app `v3.11.1`, agentgateway `v1.3.0`,
+  TrustGuard `v1.11.1`, DataAgent `v0.9.4`, DataCore `v0.46.1`, AlertEngine
+  `v0.16.6` and the watchdog `v0.50.1`. Behaviour you may notice after the
+  upgrade:
+  - **TrustGuard guards fail closed.** When a detector cannot run, a request
+    gets that detector's action instead of passing. Every existing guard
+    starts closed; switch a guard to open in the console.
+    `PLUGINS_IGNORE_ERRORS` no longer has any effect.
+  - **Local raw telemetry is kept for 90 days** in hybrid installs that keep
+    raw records in their own PostgreSQL: older TrustGate and TrustGuard rows
+    are deleted hourly. Set `global.telemetry.rawRetention` to keep them longer.
+  - **DataCore needs ClickHouse 24.8 or later** when you bring your own
+    ClickHouse; its new migrations use projection settings that older servers
+    reject. The bundled ClickHouse already meets this.
+  - **Watchdog incidents close after three OK checks in a row** instead of the
+    first one, so a check that flaps keeps one incident. The watchdog also
+    skips the retired `redis`, `tenant_discovery`, `gateway_health` and
+    `e2e_synthetic` check kinds with a warning; the chart renders none of them.
+
 ## [v4.7.1] — 2026-12-02
 
 ### Removed
