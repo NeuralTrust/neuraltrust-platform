@@ -33,8 +33,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
   `TRUSTGUARD_V2_REDIS_KEY_PREFIX` and `REDIS_EVENTS_CHANNEL` carry the release
   namespace, as `REDIS_KEY_SCOPE` already does for TrustGate, so planes sharing
   one Redis database no longer share TrustGuard v2 keys or cache-event channels.
-  TrustGuard has no prefix for its v1 keys, which stay shared. Other modes are
-  unchanged.
+  Planes that need full isolation should each use their own Redis database.
+  Other modes are unchanged.
 
 ### Changed
 

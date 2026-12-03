@@ -12,9 +12,9 @@
 # Planes can share one Redis database: TrustGate scopes its plane-wide keys
 # (traffic-label stream, consumer group, quota keys) to the release namespace
 # through REDIS_KEY_SCOPE, and TrustGuard prefixes its v2 keys and its
-# cache-event channels with it. TrustGuard's v1 keys stay unscoped, so planes
-# that need full isolation get a Redis database each. Give each plane its own
-# namespace, or two planes share those keys. A TrustGuard plane also needs its
+# cache-event channels with it. Planes that need full isolation get a Redis
+# database each. Give each plane its own namespace, or two planes share those
+# keys. A TrustGuard plane also needs its
 # firewall JWT: trustguard.firewall.jwtExistingSecret.name.
 #
 # Cluster prerequisites (not Helm):
