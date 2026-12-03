@@ -266,7 +266,7 @@ load grows — see [`docs/sizing.md`](./docs/sizing.md).
 |---|---|---|
 | Hybrid, all products or TrustGuard only, hosted firewall (default) | **2** × 8 vCPU / 16 GiB | — (no Firewall here) |
 | Hybrid, all products, in-cluster firewall | **3** × 8 vCPU / 32 GiB | **2** × 8 vCPU / 16 GiB + **3** × L4 GPU nodes |
-| Hybrid, TrustGuard only, in-cluster firewall | **3** × 8 vCPU / 32 GiB | **2** × 8 vCPU / 16 GiB + **2** × L4 GPU nodes |
+| Hybrid, TrustGuard only, in-cluster firewall | **3** × 8 vCPU / 32 GiB | **2** × 8 vCPU / 16 GiB + **3** × L4 GPU nodes |
 | Hybrid, TrustGate only | **2** × 8 vCPU / 16 GiB | — |
 | External or SaaS, hosted firewall (default) | **3** × 8 vCPU / 16 GiB | — (no Firewall here) |
 | External or SaaS, in-cluster firewall | **4** × 8 vCPU / 32 GiB | **3** × 8 vCPU / 16 GiB + **3** × L4 GPU nodes |

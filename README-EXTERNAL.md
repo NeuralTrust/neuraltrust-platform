@@ -226,7 +226,7 @@ contains:
 | `trustguard-control-plane`                                                                                                   | Policy and admin API                                        |
 | `trustguard-data-plane`                                                                                                      | `/v1/guard` evaluation runtime                              |
 | `firewall`                                                                                                                   | NeuralTrust Firewall model server, only with `global.firewall.deploy: true` |
-| `prompt-jailbreak-worker`, `toxicity-worker`, `indirect-prompt-injections-worker`, `topic-guard-worker`, `complexity-worker`, `dlp-worker` | Per-detector Firewall workers, only with `global.firewall.deploy: true` |
+| `prompt-jailbreak-worker`, `toxicity-worker`, `indirect-prompt-injections-worker`, `topic-guard-worker`, `complexity-worker`, `dlp-worker`, `multiturn-guard-worker` | Per-detector Firewall workers, only with `global.firewall.deploy: true` |
 
 By default TrustGuard calls the NeuralTrust-hosted Firewall over outbound HTTPS
 (`firewall.neuraltrust.ai` or `firewall.us.neuraltrust.ai`, or Private Service

@@ -13,7 +13,7 @@ nodes as load grows.
 |---|---|---|
 | Hybrid, all products or TrustGuard only, hosted Firewall (default) | **2** × 8 vCPU / 16 GiB | — (no Firewall here) |
 | Hybrid, all products, in-cluster Firewall | **3** × 8 vCPU / 32 GiB | **2** × 8 vCPU / 16 GiB + **3** × L4 GPU nodes |
-| Hybrid, TrustGuard only, in-cluster Firewall | **3** × 8 vCPU / 32 GiB | **2** × 8 vCPU / 16 GiB + **2** × L4 GPU nodes |
+| Hybrid, TrustGuard only, in-cluster Firewall | **3** × 8 vCPU / 32 GiB | **2** × 8 vCPU / 16 GiB + **3** × L4 GPU nodes |
 | Hybrid, TrustGate only | **2** × 8 vCPU / 16 GiB | — (no Firewall) |
 | External or SaaS, hosted Firewall (default) | **3** × 8 vCPU / 16 GiB | — (no Firewall here) |
 | External or SaaS, in-cluster Firewall | **4** × 8 vCPU / 32 GiB | **3** × 8 vCPU / 16 GiB + **3** × L4 GPU nodes |
@@ -47,7 +47,7 @@ on the CPU pool. The GPU pool needs:
 - The NVIDIA device plugin, with the nodes tainted `nvidia.com/gpu:NoSchedule`
   and labelled `accelerator: nvidia`, or the selector you set in the example.
 - **One GPU slot per worker pod.** Every worker pod requests one GPU
-  (`nvidia.com/gpu: 1`): nine with all products, eight with TrustGuard only.
+  (`nvidia.com/gpu: 1`): eleven with all products, ten with TrustGuard only.
   Without sharing, every worker needs a GPU of its own. Share each GPU among
   several **CUDA MPS clients** instead, and size the pool so that its slots
   (GPUs × MPS clients per GPU) are at least the number of worker pods.
@@ -59,11 +59,11 @@ on the CPU pool. The GPU pool needs:
 
   | `cudaMpsPinnedDeviceMemLimit` | Clients per NVIDIA L4 (24 GB) | Fits |
   |---|---|---|
-  | `3500M`, the chart default | 6 | TrustGuard only (eight worker pods) and all products (nine) on **two** L4 nodes |
-  | `6000M`, as in the example | 4 | TrustGuard only on **two** L4 nodes, with no slot to spare; all products on **three** |
+  | `3500M`, the chart default | 6 | TrustGuard only (ten worker pods) and all products (eleven) on **two** L4 nodes |
+  | `6000M`, as in the example | 4 | TrustGuard only and all products on **three** L4 nodes |
 
   The GPU column of the node-pool table above assumes the example's four
-  clients per GPU. With the chart default, all products fit on two L4 nodes.
+  clients per GPU. With the chart default, both fit on two L4 nodes.
 - **The node pool's MPS client count must match.** On GKE, set the node pool's
   GPU sharing strategy to `MPS` with `max_shared_clients_per_gpu`; on EKS,
   enable MPS sharing in the NVIDIA device plugin with that many replicas. GKE
@@ -82,14 +82,14 @@ the cluster. Values are rounded up to whole vCPU and GiB.
 | Scenario | Firewall on CPU | Firewall on GPU: CPU pool | Firewall on GPU: GPU pool |
 |---|---|---|---|
 | Hybrid, TrustGate and TrustGuard, hosted Firewall (`values-required.yaml`) | 4 vCPU / 8 GiB | — | — |
-| Hybrid, TrustGate and TrustGuard, in-cluster Firewall | 13 vCPU / 36 GiB | 4 vCPU / 9 GiB | 9 vCPU / 34 GiB, 9 GPU shares |
+| Hybrid, TrustGate and TrustGuard, in-cluster Firewall | 15 vCPU / 42 GiB | 4 vCPU / 9 GiB | 11 vCPU / 40 GiB, 11 GPU shares |
 | Hybrid, TrustGuard only, hosted Firewall | 2 vCPU / 5 GiB | — | — |
-| Hybrid, TrustGuard only, in-cluster Firewall | 11 vCPU / 30 GiB | 3 vCPU / 6 GiB | 8 vCPU / 30 GiB, 8 GPU shares |
+| Hybrid, TrustGuard only, in-cluster Firewall | 13 vCPU / 36 GiB | 3 vCPU / 6 GiB | 10 vCPU / 36 GiB, 10 GPU shares |
 | Hybrid, TrustGate only | 3 vCPU / 6 GiB | — | — |
 | External, hosted Firewall (`values-external.yaml.example`) | 9 vCPU / 17 GiB | — | — |
-| External, in-cluster Firewall | 18 vCPU / 45 GiB | 9 vCPU / 18 GiB | 9 vCPU / 34 GiB, 9 GPU shares |
+| External, in-cluster Firewall | 20 vCPU / 51 GiB | 9 vCPU / 18 GiB | 11 vCPU / 40 GiB, 11 GPU shares |
 | SaaS, hosted Firewall (central control plane) | 9 vCPU / 18 GiB | — | — |
-| SaaS, in-cluster Firewall | 19 vCPU / 46 GiB | 10 vCPU / 19 GiB | 9 vCPU / 34 GiB, 9 GPU shares |
+| SaaS, in-cluster Firewall | 21 vCPU / 52 GiB | 10 vCPU / 19 GiB | 11 vCPU / 40 GiB, 11 GPU shares |
 
 - **Managed PostgreSQL and Redis** lower memory requests by 2 GiB.
 - **SaaS** is External plus two DataBridge and two ingest-gateway replicas.
@@ -107,7 +107,7 @@ installation sustains. Measure under your own traffic before tuning.
 
 | Area | Default request / limit | Notes |
 |---|---|---|
-| Firewall CPU workers (in-cluster Firewall only) | 1 vCPU / 3 GiB each; limit 2 vCPU / 4 GiB | Six Deployments and nine pods with all products (`topic-guard`, `prompt-jailbreak` and `dlp` run two replicas each); five and eight with TrustGuard only, which drops `complexity`. `topic-guard` and `dlp` are limited at 5 GiB |
+| Firewall CPU workers (in-cluster Firewall only) | 1 vCPU / 3 GiB each; limit 2 vCPU / 4 GiB | Seven Deployments and eleven pods with all products (`topic-guard`, `prompt-jailbreak`, `dlp` and `multiturn-guard` run two replicas each); six and ten with TrustGuard only, which drops `complexity`. `topic-guard`, `dlp` and `multiturn-guard` are limited at 5 GiB |
 | `data-plane-api` (opt-in) | 1 vCPU / 3 GiB per replica, two replicas; limit 2 vCPU / 6 GiB | Only with `global.products.dataPlane: true`. Runs evaluations in-process unless `k8sJobs` is on |
 | ClickHouse (External, SaaS) | 1 vCPU / 4 GiB; limit 4 vCPU / 8 GiB | 50 GiB volume; keep headroom for analytics queries |
 | In-cluster PostgreSQL | 500m / 2 GiB | Prefer managed stores in production |

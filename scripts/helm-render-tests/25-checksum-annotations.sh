@@ -88,7 +88,7 @@ if ! ruby -ryaml -e '
     keys = required[name]
     if keys.nil? && name.end_with?("-worker") && name != "alertengine-worker"
       # firewall toxicity-worker etc.
-      keys = %w[checksum/configmap] if name.match?(/^(toxicity|indirect-prompt-injections|prompt-jailbreak|topic-guard|complexity|dlp)-worker$/)
+      keys = %w[checksum/configmap] if name.match?(/^(toxicity|indirect-prompt-injections|prompt-jailbreak|topic-guard|complexity|dlp|multiturn-guard)-worker$/)
     end
     next if keys.nil?
     ann = d.dig("spec", "template", "metadata", "annotations") || {}

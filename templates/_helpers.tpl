@@ -3276,7 +3276,7 @@ when rendering inside the firewall subchart.
   "dataagent" "dataagent-trustguard"
   "clickstack-collector" "firewall" "neuraltrust-watchdog"
   "toxicity-worker" "indirect-prompt-injections-worker" "prompt-jailbreak-worker"
-  "complexity-worker" "topic-guard-worker" "dlp-worker") -}}
+  "complexity-worker" "topic-guard-worker" "dlp-worker" "multiturn-guard-worker") -}}
 {{- $entries = append $entries (include "neuraltrust-platform.otelCollector.fullname" .) -}}
 {{- $entries = append $entries (include "neuraltrust-platform.clickstackEgress.fullname" .) -}}
 {{- $fw := .Values.firewall -}}

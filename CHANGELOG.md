@@ -16,9 +16,15 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
   share with `values-dataplane-gpu.yaml.example`. Installs on the hosted
   Firewall (`global.firewall.deploy` unset) render no change. To leave it out,
   set `firewall.firewall.workers.dlp.enabled: false`; DLP detectors then cannot
-  run. [`docs/sizing.md`](docs/sizing.md) has the new totals: all products now
-  need three L4 nodes at four MPS clients per GPU, and a TrustGuard-only
-  in-cluster Firewall on CPU needs 32 GiB nodes.
+  run. [`docs/sizing.md`](docs/sizing.md) has the new totals, with the worker
+  below: at four MPS clients per GPU every in-cluster GPU Firewall needs three L4
+  nodes, and a TrustGuard-only in-cluster Firewall on CPU needs 32 GiB nodes.
+- **A `multiturn-guard` Firewall worker, on by default when the Firewall runs
+  in-cluster.** TrustGuard's multi-turn guard calls the Firewall's
+  `/v1/multiturn-guard`, and the in-cluster Firewall had no worker behind it, so
+  that detector could not run there. Same shape as `dlp`: two replicas, 1 vCPU /
+  3 GiB each with a 5 GiB limit. Set
+  `firewall.firewall.workers.multiturn-guard.enabled: false` to leave it out.
 - **`global.telemetry.rawRetention`** sets how long TrustGate and TrustGuard
   keep raw records in the local Postgres store (`global.telemetry.raw: local`).
   Whole hours such as `"4320h"`, or `"0"` to keep every record. Empty, the

@@ -33,7 +33,7 @@ cluster_hosts+=",agentgateway-admin,agentgateway-proxy,agentgateway-mcp"
 cluster_hosts+=",trustguard-control-plane,trustguard-data-plane,dataagent,dataagent-trustguard"
 cluster_hosts+=",clickstack-collector,firewall,neuraltrust-watchdog"
 cluster_hosts+=",toxicity-worker,indirect-prompt-injections-worker,prompt-jailbreak-worker"
-cluster_hosts+=",complexity-worker,topic-guard-worker,dlp-worker,otel-collector,clickstack-egress-collector"
+cluster_hosts+=",complexity-worker,topic-guard-worker,dlp-worker,multiturn-guard-worker,otel-collector,clickstack-egress-collector"
 # Operator entries first, trimmed; `.svc` is already theirs, so it is not repeated.
 want_no_proxy=".corp.example,10.0.0.0/8,.svc,${cluster_hosts}"
 
