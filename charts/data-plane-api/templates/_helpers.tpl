@@ -183,6 +183,29 @@ Returns "true" when data-plane-api k8sJobs is enabled, empty string otherwise.
 Default: disabled (matches data-plane-api K8S_JOBS_ENABLED=false when unset).
 Usage: {{- if eq (include "data-plane.api.k8sJobs.enabled" .) "true" }}
 */}}
+{{/*
+Egress guard settings for the API container, from dataPlane.components.api.egress.
+Renders nothing at the defaults. A name the operator already sets in the API's
+extraEnv is skipped, since a duplicate `name:` in one env list fails `helm
+upgrade`. Evaluation Jobs get the same settings from the API itself.
+*/}}
+{{- define "data-plane.api.egressEnv" -}}
+{{- $api := default dict ((.Values.dataPlane).components).api -}}
+{{- $egress := default dict $api.egress -}}
+{{- $skip := list -}}
+{{- range (default list $api.extraEnv) }}{{- if .name }}{{- $skip = append $skip .name }}{{- end }}{{- end -}}
+{{- if and (eq (toString $egress.allowPrivateNetworks) "true") (not (has "EGRESS_ALLOW_PRIVATE_NETWORKS" $skip)) }}
+- name: EGRESS_ALLOW_PRIVATE_NETWORKS
+  value: "true"
+{{- end }}
+{{- with $egress.allowedNetworks }}
+{{- if not (has "EGRESS_ALLOWED_NETWORKS" $skip) }}
+- name: EGRESS_ALLOWED_NETWORKS
+  value: {{ join "," . | quote }}
+{{- end }}
+{{- end }}
+{{- end }}
+
 {{- define "data-plane.api.k8sJobs.enabled" -}}
 {{- $cfg := dict -}}
 {{- if and .Values.dataPlane .Values.dataPlane.components .Values.dataPlane.components.api .Values.dataPlane.components.api.k8sJobs -}}
@@ -212,7 +235,7 @@ both the API Deployment and its Jobs.
 */}}
 {{- define "data-plane.api.k8sJobs.image" -}}
 {{- $apiRepo := "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/data-plane-api" -}}
-{{- $apiTag := "v1.60.17" -}}
+{{- $apiTag := "v1.61.0" -}}
 {{- if and .Values.dataPlane .Values.dataPlane.components .Values.dataPlane.components.api .Values.dataPlane.components.api.image -}}
   {{- if .Values.dataPlane.components.api.image.repository -}}{{- $apiRepo = .Values.dataPlane.components.api.image.repository -}}{{- end -}}
   {{- if .Values.dataPlane.components.api.image.tag -}}{{- $apiTag = .Values.dataPlane.components.api.image.tag -}}{{- end -}}

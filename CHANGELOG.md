@@ -4,6 +4,25 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Added
+
+- **`data-plane-api.dataPlane.components.api.egress`** controls where TrustTest
+  may send requests: evaluation targets, token endpoints and LLM base URLs.
+  Since chart `v4.6.2`, data-plane-api refuses any of them that resolve to a
+  non-public address, and answers "Destination host is not allowed or could not
+  be resolved". To test apps on your own network:
+  - **`allowedNetworks`** opens the CIDRs you list, for example
+    `["10.20.0.0/16"]`. Prefer this.
+  - **`allowPrivateNetworks: true`** opens every RFC 1918 and ULA range,
+    including the cluster's own pod and Service IPs.
+
+  Both default to closed, and the default render is unchanged. Cloud metadata,
+  loopback, link-local, `*.svc`, `*.cluster.local` and single-label names stay
+  blocked either way. Evaluation Jobs now get these settings from data-plane-api
+  itself. If you set `EGRESS_ALLOW_PRIVATE_NETWORKS` through `extraEnv` and
+  overrode `K8S_JOB_INHERIT_ENV` for the Jobs, you can drop both; an `extraEnv`
+  entry still takes precedence over the value.
+
 ## [v4.8.0] — 2026-12-03
 
 ### Added

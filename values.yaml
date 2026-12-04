@@ -943,7 +943,7 @@ control-plane-api:
         replicas: 2
         image:
           repository: "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/control-plane-api"
-          tag: "v1.31.9"
+          tag: "v1.31.10"
           pullPolicy: IfNotPresent
         config:
           controlPlaneApiUrl: ""
@@ -1003,7 +1003,7 @@ control-plane-app:
         replicas: 2
         image:
           repository: "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/app"
-          tag: "v3.11.8"
+          tag: "v3.11.9"
           pullPolicy: IfNotPresent
         config:
           nodeEnv: production
@@ -1341,7 +1341,7 @@ data-plane-api:
               resources: {}
         image:
           repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/data-plane-api
-          tag: v1.60.17
+          tag: v1.61.0
           pullPolicy: IfNotPresent
         accessMode: ReadWriteOnce
         storage: 10Gi
@@ -1389,6 +1389,16 @@ data-plane-api:
           connectTimeoutSeconds: ""
           socketTimeoutSeconds: ""
           healthCheckIntervalSeconds: ""
+        # TrustTest calls evaluation targets, token endpoints and LLM base URLs
+        # only at public addresses by default. To test apps on your own network,
+        # list their ranges in allowedNetworks. allowPrivateNetworks opens every
+        # RFC 1918 and ULA range, the cluster's own pod and Service IPs included.
+        # Cloud metadata, loopback, link-local, *.svc, *.cluster.local and
+        # single-label names stay blocked either way. Evaluation Jobs get the
+        # same settings.
+        egress:
+          allowedNetworks: [] # CIDRs, e.g. ["10.20.0.0/16"]
+          allowPrivateNetworks: false
         k8sJobs:
           enabled: false
           namespace: ""
@@ -1444,7 +1454,7 @@ firewall:
       replicas: 2
       image:
         repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu
-        tag: "v2.56.0"
+        tag: "v2.58.0"
         pullPolicy: IfNotPresent
       resources:
         requests:
@@ -1470,7 +1480,7 @@ firewall:
       image:
         repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu
         # Keep in lockstep with gateway.image.tag.
-        tag: "v2.56.0"
+        tag: "v2.58.0"
         pullPolicy: IfNotPresent
       replicas: 1
       resources:
