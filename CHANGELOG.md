@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.8.2] — 2026-12-04
+
 ### Added
 
 - **`data-plane-api.dataPlane.components.api.egress`** controls where TrustTest
