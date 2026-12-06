@@ -125,6 +125,23 @@ namespace change cannot desynchronise them.
 {{- end }}
 
 {{/*
+The issuer's discovery document: what the OIDC authenticator fetches at start.
+*/}}
+{{- define "clickstack-ingest-gateway.discoveryUrl" -}}
+{{- printf "%s/.well-known/openid-configuration" (include "clickstack-ingest-gateway.issuerUrl" .) -}}
+{{- end }}
+
+{{/*
+Whether the pod waits for the issuer before the collector starts. On by default;
+auth.waitForIssuer: false turns it off. The wait itself renders only for an
+http:// issuer, which the in-cluster DataCore default is.
+*/}}
+{{- define "clickstack-ingest-gateway.waitForIssuer" -}}
+{{- $auth := default dict .Values.auth -}}
+{{- include "neuraltrust-platform.boolish" (dict "value" $auth.waitForIssuer "default" true) -}}
+{{- end }}
+
+{{/*
 Where verified batches are forwarded.
 
 OTLP/HTTP rather than gRPC: the downstream collector authenticates senders with

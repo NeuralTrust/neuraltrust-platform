@@ -5525,6 +5525,75 @@ Usage:
 {{- end -}}
 
 {{/*
+Bounded init container that waits until an in-cluster HTTP endpoint answers 2xx.
+
+Written for the ClickStack ingest gateway: its OIDC authenticator fetches the
+issuer's discovery document once, at start. When the gateway starts before
+DataCore serves it, the collector exits and the pod restarts under
+CrashLoopBackOff, so hybrid OTLP ingest is down until a restart lands after
+DataCore is up.
+
+Only plain http:// URLs render a wait. An https:// endpoint renders nothing, so
+the caller is unchanged: busybox wget carries no CA configuration for it.
+
+Same image as the wait-for-postgresql container (global.postgresql.image,
+visible from every subchart; busybox wget is in the alpine base), so a registry
+mirror needs nothing extra. pgWaitTag is the fallback when values carry no tag;
+scripts/bump-images.sh rewrites it with the in-cluster postgres tag. The image
+runs as root by default, so the container sets its own non-root UID, except on
+OpenShift, where restricted-v2 assigns one and rejects a fixed value. Bounded at
+~5 minutes so an endpoint that never comes up fails with a readable message
+instead of hanging the rollout.
+
+  ctx   the subchart context
+  name  the init container name
+  url   the URL to probe
+  what  what is being waited for, for the log lines
+
+Usage:
+  {{- include "neuraltrust-platform.http.waitInit" (dict "ctx" . "name" "wait-for-x" "url" "http://x.ns.svc.cluster.local/healthz" "what" "x") | nindent 6 }}
+*/}}
+{{- define "neuraltrust-platform.http.waitInit" -}}
+{{- $ctx := .ctx -}}
+{{- $url := .url | default "" | toString | trim -}}
+{{- if hasPrefix "http://" $url -}}
+{{- $pg := default dict (default dict $ctx.Values.global).postgresql -}}
+{{- $img := default dict $pg.image -}}
+{{- $pgWaitTag := "17.11-alpine" -}}
+- name: {{ .name }}
+  image: {{ include "neuraltrust-platform.image" (dict "repository" ($img.repository | default "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/postgres") "tag" ($img.tag | default $pgWaitTag) "global" $ctx.Values.global) | quote }}
+  imagePullPolicy: {{ $img.pullPolicy | default "IfNotPresent" }}
+  command:
+    - /bin/sh
+    - -c
+    - |
+      URL={{ $url | quote }}
+      WHAT={{ .what | default "the endpoint" | quote }}
+      ATTEMPTS=60
+      i=0
+      until wget -q -T 2 -O /dev/null "$URL" 2>/dev/null; do
+        i=$((i+1))
+        if [ "$i" -ge "$ATTEMPTS" ]; then
+          echo "${WHAT} at ${URL} still not answering after $((ATTEMPTS*5))s; giving up so the failure is visible rather than hanging." >&2
+          exit 1
+        fi
+        echo "waiting for ${WHAT} at ${URL} (${i}/${ATTEMPTS})"
+        sleep 5
+      done
+      echo "${WHAT} at ${URL} is answering"
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    runAsNonRoot: true
+    {{- if not (include "neuraltrust-platform.isOpenshift" $ctx) }}
+    runAsUser: 65534
+    {{- end }}
+    capabilities:
+      drop: ["ALL"]
+{{- end -}}
+{{- end -}}
+
+{{/*
 Whether the in-cluster secrets generator issues the shared self-signed ingress
 certificate (templates/ingress-tls-secret.yaml would otherwise render it).
 */}}
