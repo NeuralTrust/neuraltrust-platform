@@ -5527,11 +5527,11 @@ Usage:
 {{/*
 Bounded init container that waits until an in-cluster HTTP endpoint answers 2xx.
 
-Written for the ClickStack ingest gateway: its OIDC authenticator fetches the
-issuer's discovery document once, at start. When the gateway starts before
+Written for the saas ClickStack ingest gateway: its OIDC authenticator fetches
+the issuer's discovery document once, at start. When the gateway starts before
 DataCore serves it, the collector exits and the pod restarts under
-CrashLoopBackOff, so hybrid OTLP ingest is down until a restart lands after
-DataCore is up.
+CrashLoopBackOff, so OTLP from remote data planes is refused until a restart
+lands after DataCore is up.
 
 Only plain http:// URLs render a wait. An https:// endpoint renders nothing, so
 the caller is unchanged: busybox wget carries no CA configuration for it.
