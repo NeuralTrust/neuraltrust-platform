@@ -116,6 +116,15 @@ data:
   # trustguard-client-credentials Secret in the Deployment env (kept consistent
   # with AgentGateway's TRUSTGUARD_CLIENT_ID/_SECRET).
   TRUSTGUARD_BASE_URL: {{ $tgAud | quote }}
+  {{- /* The hosts TrustGate serves MCP on. An agent hook's MCP call to one of
+         them goes through TrustGate, so TrustGuard can place it on its server.
+         Only an explicit config.trustgateMcpHosts is written here; without one
+         the Deployments read TrustGate's own MCP_BASE_DOMAIN
+         (trustguard.trustgateMcpHostsEnv). Images without the setting ignore
+         the key. */}}
+  {{- with (include "trustguard.trustgateMcpHosts" .) }}
+  TRUSTGUARD_V2_TRUSTGATE_MCP_HOSTS: {{ . | quote }}
+  {{- end }}
   {{- $fw := default dict .Values.firewall }}
   {{- /* In-cluster Firewall Service is named `firewall` (port 80). Private
          cluster DNS is allowed by TrustGuard's default
