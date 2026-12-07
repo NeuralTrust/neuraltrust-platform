@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.10.0] — 2026-12-07
+
 ### Added
 
 - **Schema preflight for a PostgreSQL you provision.** In external mode with
