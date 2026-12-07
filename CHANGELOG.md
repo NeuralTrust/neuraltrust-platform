@@ -4,6 +4,22 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Fixed
+
+- **The ClickStack ingest gateway (saas) waits for DataCore's OIDC issuer
+  before it starts.** The collector reads the issuer's discovery document once,
+  at start, and exits if it cannot. On a fresh install the gateway could start
+  before DataCore served it, then restart under CrashLoopBackOff, and OTLP from
+  remote data planes was refused until a restart landed after DataCore was up.
+  A bounded `wait-for-oidc-issuer` init container (about 5 minutes) now polls
+  `<issuer>/.well-known/openid-configuration` first. It uses the same image as
+  `wait-for-postgresql` and needs no credentials. It renders only for an
+  `http://` issuer, which the in-cluster DataCore default is; an `https://`
+  `clickstack-ingest-gateway.auth.issuerUrl` renders as before. Set
+  `clickstack-ingest-gateway.auth.waitForIssuer: false` to leave it out. On
+  upgrade the gateway rolls once, and the wait passes at once because DataCore
+  is already serving.
+
 ## [v4.9.0] — 2026-12-07
 
 ### Changed

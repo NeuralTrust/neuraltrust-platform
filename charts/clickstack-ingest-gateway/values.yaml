@@ -39,6 +39,12 @@ auth:
   issuerUrl: ""
   # Scope a token must carry for its batch to be accepted.
   requiredScope: "otlp:write"
+  # Hold the pod in an init container until the issuer serves its discovery
+  # document. The collector fetches it once, at start, and exits if it cannot,
+  # so without the wait a gateway that starts before DataCore restarts under
+  # CrashLoopBackOff. Bounded at about 5 minutes. Rendered only for an http://
+  # issuer (the in-cluster DataCore default); an https:// issuerUrl gets no wait.
+  waitForIssuer: true
 # Where verified telemetry goes next: the trusted in-cluster collector that owns
 # the ClickHouse credentials. OTLP/HTTP because that hop is bearer-authenticated
 # and gRPC rejects per-RPC credentials on a cleartext connection; cleartext is
