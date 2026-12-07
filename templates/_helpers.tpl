@@ -721,6 +721,36 @@ validate-values.yaml fails the render for an enabled bootstrap that cannot run.
 {{- end -}}
 
 {{/*
+Gate for the schema preflight hook (templates/postgresql/schema-preflight-job.yaml):
+a pre-install/pre-upgrade Job that checks, before any workload is replaced, that
+the console's and TrustGuard's roles can create the schema their migrations
+create, on a PostgreSQL the operator provisioned.
+
+Requires all of:
+  - deploymentMode external. Hybrid runs neither service; saas is not a
+    customer-provisioned database
+  - the chart is not running PostgreSQL: `deploy` is off, or `host` names
+    another instance. The in-cluster bootstrap Job makes each role own its
+    database there
+  - `managedBootstrap` is off: that Job makes each role own the database it
+    creates
+  - `schemaPreflight.enabled` has not been turned off
+Each check inside the Job is further skipped for a service on IAM auth, which
+has no static password to log in with.
+*/}}
+{{- define "neuraltrust-platform.postgresql.schemaPreflight.enabled" -}}
+{{- $pg := default dict (default dict .Values.global).postgresql -}}
+{{- $sp := default dict $pg.schemaPreflight -}}
+{{- $on := true -}}
+{{- if hasKey $sp "enabled" -}}{{- $on = $sp.enabled -}}{{- end -}}
+{{- $host := "" -}}
+{{- if $pg.host -}}{{- $host = $pg.host | toString -}}{{- end -}}
+{{- $inCluster := and (include "neuraltrust-platform.postgresql.deploy" .) (eq $host "") -}}
+{{- $external := and (eq (include "neuraltrust-platform.isExternal" .) "true") (ne (include "neuraltrust-platform.isSaas" .) "true") -}}
+{{- if and $on $external (eq (include "neuraltrust-platform.postgresRequired" .) "true") (not $inCluster) (ne (include "neuraltrust-platform.postgresql.managedBootstrap.enabled" .) "true") -}}true{{- end -}}
+{{- end -}}
+
+{{/*
 PostgreSQL connection scalars. In hybrid every service connects to the shared
 `control-plane-postgresql` Service; in external, callers overlay their own
 host/port under their subchart values. These helpers always return sensible

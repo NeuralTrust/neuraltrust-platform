@@ -4,6 +4,26 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Added
+
+- **Schema preflight for a PostgreSQL you provision.** In external mode with
+  `global.postgresql.deploy: false` or `global.postgresql.host` set, and
+  `managedBootstrap` off, a `postgresql-schema-preflight` pre-install /
+  pre-upgrade hook Job logs in as the console's role and TrustGuard's role and
+  checks that each can create the schema its migrations create (`inventory`,
+  `v2`). If one cannot, the install or upgrade stops before any workload is
+  replaced, and the Job's log names the role, the database and the `GRANT` to
+  run. Before, the console's `init-db` failed, or the new TrustGuard control
+  plane exited with `v2 schema is not ready` and `helm upgrade --wait` timed out.
+  - It only reads; nothing is created or granted.
+  - A Secret that does not exist yet, or a login it cannot make, is logged and
+    skipped. On a first install the chart's own Secrets are created after
+    hooks, so a password kept there is checked from the first upgrade on.
+  - Roles on IAM auth are skipped. Hybrid, saas, the in-cluster PostgreSQL and
+    `managedBootstrap` render no Job.
+  - It uses `global.postgresql.image`. Turn it off with
+    `global.postgresql.schemaPreflight.enabled: false`.
+
 ## [v4.9.1] — 2026-12-07
 
 ### Fixed
