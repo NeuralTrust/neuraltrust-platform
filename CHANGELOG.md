@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.9.1] — 2026-12-07
+
 ### Fixed
 
 - **The ClickStack ingest gateway (saas) waits for DataCore's OIDC issuer
