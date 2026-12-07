@@ -943,7 +943,7 @@ control-plane-api:
         replicas: 2
         image:
           repository: "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/control-plane-api"
-          tag: "v1.31.10"
+          tag: "v1.31.11"
           pullPolicy: IfNotPresent
         config:
           controlPlaneApiUrl: ""
@@ -1003,7 +1003,7 @@ control-plane-app:
         replicas: 2
         image:
           repository: "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/app"
-          tag: "v3.11.9"
+          tag: "v3.13.0"
           pullPolicy: IfNotPresent
         config:
           nodeEnv: production
@@ -1080,7 +1080,7 @@ control-plane-app:
 # stays agentgateway for now; K8s names stay agentgateway-*.
 agentgateway:
   image:
-    tag: "v1.3.1"
+    tag: "v1.4.0"
   # Empty host/port/sslMode/username/tls inherit from global.postgresql /
   # global.redis, then fall back to the in-cluster Services. Set them here only
   # to point this one service somewhere else.
@@ -1341,7 +1341,7 @@ data-plane-api:
               resources: {}
         image:
           repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/data-plane-api
-          tag: v1.61.0
+          tag: v1.62.0
           pullPolicy: IfNotPresent
         accessMode: ReadWriteOnce
         storage: 10Gi
@@ -1454,7 +1454,7 @@ firewall:
       replicas: 2
       image:
         repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu
-        tag: "v2.58.0"
+        tag: "v2.59.0"
         pullPolicy: IfNotPresent
       resources:
         requests:
@@ -1473,6 +1473,10 @@ firewall:
         targetMemoryUtilizationPercentage: 90
       podDisruptionBudget:
         maxUnavailable: 1
+      # Seconds the gateway waits for a worker before it answers 504
+      # (FIREWALL_WORKER_TIMEOUT_S). Empty keeps the image default, 30 s. Raise
+      # it when CPU workers under load take longer than that to score a request.
+      workerTimeoutSeconds: ""
       extraEnv: []
       extraEnvFrom: []
     workerDefaults:
@@ -1480,7 +1484,7 @@ firewall:
       image:
         repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu
         # Keep in lockstep with gateway.image.tag.
-        tag: "v2.58.0"
+        tag: "v2.59.0"
         pullPolicy: IfNotPresent
       replicas: 1
       resources:

@@ -33,7 +33,8 @@ data:
   {{- if eq (include "neuraltrust-platform.isDedicated" .) "true" }}
   # Dedicated planes share one Redis database; the namespace keeps each plane's
   # plane-wide keys (the traffic-label stream and its consumer group) apart.
-  # Requires TrustGate with REDIS_KEY_SCOPE support; older images ignore it.
+  # TrustGate reads REDIS_KEY_SCOPE from v1.0.0 on, which every image this
+  # chart has pinned since then does.
   REDIS_KEY_SCOPE: {{ .Release.Namespace | quote }}
   {{- end }}
   {{- else }}

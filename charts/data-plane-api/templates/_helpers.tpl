@@ -206,6 +206,25 @@ upgrade`. Evaluation Jobs get the same settings from the API itself.
 {{- end }}
 {{- end }}
 
+{{/*
+Red-teaming token settings for the API container. The service's shadow row
+check looks each red-teaming token up at TARGET_TOKEN_INTROSPECTION_URL, and no
+service this chart deploys serves that endpoint yet, so with the check on every
+such token logs an "introspection-unconfigured" error. The check never rejects
+a request, so turning it off changes no behaviour. A name the operator already
+sets in the API's extraEnv is skipped, as with the egress settings: set
+DATA_PLANE_RT_ROW_CHECK_SHADOW there to turn the check back on.
+*/}}
+{{- define "data-plane.api.redTeamingTokenEnv" -}}
+{{- $api := default dict ((.Values.dataPlane).components).api -}}
+{{- $skip := list -}}
+{{- range (default list $api.extraEnv) }}{{- if .name }}{{- $skip = append $skip .name }}{{- end }}{{- end -}}
+{{- if not (has "DATA_PLANE_RT_ROW_CHECK_SHADOW" $skip) }}
+- name: DATA_PLANE_RT_ROW_CHECK_SHADOW
+  value: "false"
+{{- end }}
+{{- end }}
+
 {{- define "data-plane.api.k8sJobs.enabled" -}}
 {{- $cfg := dict -}}
 {{- if and .Values.dataPlane .Values.dataPlane.components .Values.dataPlane.components.api .Values.dataPlane.components.api.k8sJobs -}}
@@ -235,7 +254,7 @@ both the API Deployment and its Jobs.
 */}}
 {{- define "data-plane.api.k8sJobs.image" -}}
 {{- $apiRepo := "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/data-plane-api" -}}
-{{- $apiTag := "v1.61.0" -}}
+{{- $apiTag := "v1.62.0" -}}
 {{- if and .Values.dataPlane .Values.dataPlane.components .Values.dataPlane.components.api .Values.dataPlane.components.api.image -}}
   {{- if .Values.dataPlane.components.api.image.repository -}}{{- $apiRepo = .Values.dataPlane.components.api.image.repository -}}{{- end -}}
   {{- if .Values.dataPlane.components.api.image.tag -}}{{- $apiTag = .Values.dataPlane.components.api.image.tag -}}{{- end -}}
