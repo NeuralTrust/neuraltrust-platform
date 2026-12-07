@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.10.1] — 2026-12-07
+
 ### Fixed
 
 - **Hybrid under Argo CD now ends Synced.** `redis-secrets` rendered an unset
