@@ -66,7 +66,7 @@ spec:
       containers:
         - name: gateway
           {{- $gwRepo := .Values.firewall.gateway.image.repository | default "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu" }}
-          {{- $gwTag := .Values.firewall.gateway.image.tag | default "v2.58.0" }}
+          {{- $gwTag := .Values.firewall.gateway.image.tag | default "v2.59.0" }}
           image: {{ include "firewall.image" (dict "repository" $gwRepo "tag" $gwTag "global" .Values.global) | quote }}
           imagePullPolicy: {{ .Values.firewall.gateway.image.pullPolicy | default "IfNotPresent" }}
           {{- /* No args override: the firewall image CMD (`python -m src.serve`)
@@ -99,6 +99,17 @@ spec:
             {{- if or $decisionEntra (eq (include "neuraltrust-platform.firewall.redis.login" (dict "ctx" . "fw" .Values.firewall)) "azure") }}
             {{- with include "neuraltrust-platform.azureIdentity.env" (dict "ctx" . "skip" .Values.firewall.gateway.extraEnv) | trim }}
             {{- . | nindent 12 }}
+            {{- end }}
+            {{- end }}
+            {{- /* Gateway→worker call timeout. Empty keeps the image default
+                   (30 s). Skipped when extraEnv already sets it, since a
+                   duplicate name fails `helm upgrade`. */}}
+            {{- with .Values.firewall.gateway.workerTimeoutSeconds | default "" | toString | trim }}
+            {{- $gwSkip := list }}
+            {{- range (default list $.Values.firewall.gateway.extraEnv) }}{{- if .name }}{{- $gwSkip = append $gwSkip .name }}{{- end }}{{- end }}
+            {{- if not (has "FIREWALL_WORKER_TIMEOUT_S" $gwSkip) }}
+            - name: FIREWALL_WORKER_TIMEOUT_S
+              value: {{ . | quote }}
             {{- end }}
             {{- end }}
             {{- with .Values.firewall.gateway.extraEnv }}

@@ -4,6 +4,26 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Changed
+
+- **Images:** control-plane-api `v1.31.11`, app `v3.13.0`, data-plane-api
+  `v1.62.0`, firewall `v2.59.0`, watchdog `v0.53.0`, agentgateway `v1.4.0`.
+  - The app's new Microsoft 365 Copilot registration and per-user MCP header
+    values call agentgateway routes that exist only from `v1.4.0`. Keep the two
+    at the tags this chart pins; an app override without the matching
+    agentgateway tag leaves those pages failing.
+  - agentgateway `v1.4.0` adds the `oauth_clients` table, migrated at startup.
+- **The firewall gateway now waits 30 s for a worker, down from 300 s**
+  (firewall `v2.59.0`). A slower answer gets a 504. CPU workers under heavy
+  load can exceed that: set `firewall.firewall.gateway.workerTimeoutSeconds`
+  to raise it. Empty, the default, keeps the image's 30 s.
+- **data-plane-api's red-teaming token shadow check is off.** `v1.62.0` turns
+  it on by default and looks each red-teaming token up at an introspection
+  endpoint that no service in this chart serves yet, so every such token logged
+  an `introspection-unconfigured` error. The check never rejects a request.
+  Set `DATA_PLANE_RT_ROW_CHECK_SHADOW` in
+  `data-plane-api.dataPlane.components.api.extraEnv` to turn it back on.
+
 ## [v4.8.2] — 2026-12-04
 
 ### Added
