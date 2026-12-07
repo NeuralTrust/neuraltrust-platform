@@ -26,6 +26,17 @@ config:
   # why the key is always rendered rather than left unset. Set true only when
   # guards in this cluster really carry entitlements.
   rateLimitEnabled: false
+  # Hosts TrustGate serves MCP on, as TRUSTGUARD_V2_TRUSTGATE_MCP_HOSTS: a
+  # comma-separated string or a list. With them TrustGuard places an agent
+  # hook's MCP call through TrustGate on its server (Gmail, Linear, ...), so
+  # Controls scoped to a server apply at the hook too. Empty ⇒ when this
+  # release installs TrustGate, TrustGuard's pods read TrustGate's own
+  # MCP_BASE_DOMAIN (agentgateway.config.mcpBaseDomain or mcp.<global.domain>)
+  # from agentgateway-env-vars when they start; else unset, and TrustGuard
+  # warns at start. Set it when TrustGate runs elsewhere or also serves
+  # MCP_EXTRA_BASE_DOMAINS. After changing only agentgateway.config.mcpBaseDomain,
+  # restart TrustGuard so it reads the new domain.
+  trustgateMcpHosts: ""
 # PostgreSQL connection (external-capable). Password lives in the secret.
 # In v2 hybrid this block is IGNORED — hybrid workloads envFrom the shared
 # `postgresql-secrets` rendered from `global.postgresql.*` (default user +
