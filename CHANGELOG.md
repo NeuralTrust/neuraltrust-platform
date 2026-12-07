@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.9.0] — 2026-12-07
+
 ### Changed
 
 - **Images:** control-plane-api `v1.31.11`, app `v3.13.0`, data-plane-api
