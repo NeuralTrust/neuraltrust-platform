@@ -4,6 +4,15 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Fixed
+
+- **Hybrid under Argo CD now ends Synced.** `redis-secrets` rendered an unset
+  `REDIS_PASSWORD`, `REDIS_USERNAME` and `REDIS_TLS` as empty YAML values, which
+  are null. The API server drops a null key from a Secret, so Argo CD compared
+  three keys the live Secret could never hold and reported it OutOfSync after
+  every sync. They now render as `""`. On upgrade the live `redis-secrets`
+  gains the three keys, empty; nothing reads them differently.
+
 ## [v4.10.0] — 2026-12-07
 
 ### Added

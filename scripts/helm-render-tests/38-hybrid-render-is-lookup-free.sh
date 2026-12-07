@@ -24,7 +24,12 @@ fi
 green "ok  - hybrid + generator: two renders are byte-identical"
 redis38="$TMP/hybrid-gen-redis.yaml"
 document_named_kind "$out38a" Secret redis-secrets "$redis38"
-assert_contains "$redis38" '^  REDIS_PASSWORD: *("")?$' "hybrid + generator: redis-secrets takes REDIS_PASSWORD from values only (none set: empty)"
+assert_contains "$redis38" '^  REDIS_PASSWORD: ""$' "hybrid + generator: redis-secrets takes REDIS_PASSWORD from values only (none set: empty)"
+# An empty YAML value is null, and the API server drops a null Secret key, so
+# Argo CD reports the Secret OutOfSync after every sync. Every key must carry a
+# value, even an empty string.
+assert_not_contains "$redis38" '^  [A-Z_]+: *$' \
+  "hybrid + generator: no redis-secrets key renders as null, so Argo CD can settle"
 
 blue "==> Scenario 38b: the generator Job guards a password only the live redis-secrets holds"
 gen38="$TMP/hybrid-gen-job.yaml"
