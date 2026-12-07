@@ -398,13 +398,16 @@ Who creates the PostgreSQL roles and databases depends on whose instance it is:
     creates `v2`. Without the grant the TrustGuard control plane exits at
     startup; on an upgrade the rollout stalls while the old pods keep serving.
 
-  Before anything is replaced, a `postgresql-schema-preflight` hook Job logs in
-  as both roles and fails the install or upgrade, naming the `GRANT` to run,
-  when one of them lacks `CREATE`. It only reads. A password kept in a Secret
-  the chart creates is checked from the first upgrade on, because hooks run
-  before those Secrets exist; a password in your own Secret is checked on the
-  first install too. A login it cannot make is logged and skipped. Turn it off
-  with `global.postgresql.schemaPreflight.enabled: false`.
+  On a first install, before any workload starts, a
+  `postgresql-schema-preflight` hook Job logs in as both roles and fails the
+  install, naming the `GRANT` to run, when one of them lacks `CREATE`. It only
+  reads. Host, role and database come from your values; a password is checked
+  when it is in your own Secret (`global.postgresql.passwordSecret`,
+  `trustguard.database.existingSecret`), and skipped when the chart stores it,
+  because hooks run before the chart's Secrets exist. A login it cannot make is
+  logged and skipped. `global.postgresql.schemaPreflight.enabled` is `auto` by
+  default (first install and `helm template`); `true` also checks every
+  upgrade, and `false` turns it off.
 
   For Cloud SQL or AlloyDB with IAM database auth instead of passwords,
   see

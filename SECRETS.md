@@ -855,12 +855,13 @@ install, missing Secrets/keys are created; later upgrades reuse them with `looku
   This applies where the console and the TrustGuard control plane run (external
   and saas); a hybrid install runs neither and needs no such grant.
 
-  In external mode, a `postgresql-schema-preflight` pre-install/pre-upgrade
-  hook runs that query as each role and fails the Helm operation when the
-  answer is `false`. It reads the same Secrets the services read, all as
-  optional references: a Secret that does not exist yet (the chart's own, on a
+  In external mode, a `postgresql-schema-preflight` hook runs that query as
+  each role on a first install and fails it when the answer is `false`
+  (`global.postgresql.schemaPreflight.enabled`: `auto` by default, `true` to
+  check every upgrade too, `false` to turn it off). Host, role and database
+  come from values; passwords are optional references to the Secrets the
+  services read. A password not readable yet (the chart's own Secret, on a
   first install) or a login that fails is logged and skipped, not fatal.
-  `global.postgresql.schemaPreflight.enabled: false` turns it off.
 - **In-cluster Redis** (`redis`) is passwordless by default. Set
   `global.redis.password` / `global.redis.existingSecret.name` for a hosted /
   authenticated Redis; the chart stores it in the shared `redis-secrets` Secret

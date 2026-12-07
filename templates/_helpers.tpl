@@ -734,20 +734,69 @@ Requires all of:
     database there
   - `managedBootstrap` is off: that Job makes each role own the database it
     creates
-  - `schemaPreflight.enabled` has not been turned off
+  - `schemaPreflight.enabled` allows this release:
+      auto   (default) a first install, and `helm template`, which is what
+             Argo CD and Flux's source rendering run. A `helm upgrade` renders no
+             Job, so a release already running is not given a new hook.
+      true   every install and upgrade
+      false  never
 Each check inside the Job is further skipped for a service on IAM auth, which
 has no static password to log in with.
 */}}
 {{- define "neuraltrust-platform.postgresql.schemaPreflight.enabled" -}}
 {{- $pg := default dict (default dict .Values.global).postgresql -}}
 {{- $sp := default dict $pg.schemaPreflight -}}
-{{- $on := true -}}
-{{- if hasKey $sp "enabled" -}}{{- $on = $sp.enabled -}}{{- end -}}
+{{- $raw := $sp.enabled -}}
+{{- if eq (toString (default "" $raw) | trim | lower) "auto" -}}{{- $raw = "" -}}{{- end -}}
+{{- $mode := include "neuraltrust-platform.tristate" (dict "raw" $raw "path" "global.postgresql.schemaPreflight.enabled" "hint" "the schema preflight") -}}
+{{- $on := or (eq $mode "on") (and (eq $mode "auto") .Release.IsInstall) -}}
 {{- $host := "" -}}
 {{- if $pg.host -}}{{- $host = $pg.host | toString -}}{{- end -}}
 {{- $inCluster := and (include "neuraltrust-platform.postgresql.deploy" .) (eq $host "") -}}
 {{- $external := and (eq (include "neuraltrust-platform.isExternal" .) "true") (ne (include "neuraltrust-platform.isSaas" .) "true") -}}
 {{- if and $on $external (eq (include "neuraltrust-platform.postgresRequired" .) "true") (not $inCluster) (ne (include "neuraltrust-platform.postgresql.managedBootstrap.enabled" .) "true") -}}true{{- end -}}
+{{- end -}}
+
+{{/*
+The console's PostgreSQL connection settings, as the chart writes them into
+`postgresql-secrets`: host, port, user, database and sslMode, as YAML for
+`fromYaml`. One source for platform-secrets.yaml, postgresql/secrets.yaml and
+the schema preflight, so what the preflight checks is what the console uses.
+
+Precedence: global.postgresql.* when set; else the control-plane-api overlay
+(control-plane-api.controlPlane.components.postgresql.secrets.*); else the
+in-cluster defaults. The overlay's chart-default host, control-plane-postgresql,
+never shadows an explicit global.postgresql.host.
+*/}}
+{{- define "neuraltrust-platform.postgresql.consoleConn" -}}
+{{- $globalPg := default dict (default dict .Values.global).postgresql -}}
+{{- $cpApiRoot := default dict (index .Values "control-plane-api") -}}
+{{- $s := default dict (default dict (default dict (default dict $cpApiRoot.controlPlane).components).postgresql).secrets -}}
+{{- $deploy := true -}}
+{{- if hasKey $globalPg "deploy" -}}{{- $deploy = $globalPg.deploy -}}{{- end -}}
+{{- $host := "control-plane-postgresql" -}}
+{{- if and $globalPg.host (ne ($globalPg.host | toString) "") -}}{{- $host = $globalPg.host | toString -}}
+{{- else if and $s.host (ne ($s.host | toString) "") (ne ($s.host | toString) "control-plane-postgresql") -}}{{- $host = $s.host | toString -}}
+{{- end -}}
+{{- $port := "5432" -}}
+{{- if $globalPg.port -}}{{- $port = $globalPg.port | toString -}}
+{{- else if and $s.port (ne ($s.port | toString) "") -}}{{- $port = $s.port | toString -}}
+{{- end -}}
+{{- $user := "neuraltrust" -}}
+{{- if and $globalPg.user (ne ($globalPg.user | toString) "") -}}{{- $user = $globalPg.user | toString -}}
+{{- else if and $s.user (ne ($s.user | toString) "") -}}{{- $user = $s.user | toString -}}
+{{- end -}}
+{{- $db := "neuraltrust" -}}
+{{- if and $globalPg.database (ne ($globalPg.database | toString) "") -}}{{- $db = $globalPg.database | toString -}}
+{{- else if and $s.database (ne ($s.database | toString) "") -}}{{- $db = $s.database | toString -}}
+{{- end -}}
+{{- $iam := eq (include "neuraltrust-platform.postgresql.iam" .) "true" -}}
+{{- $sslMode := $globalPg.sslMode | default (ternary "disable" (ternary "require" "prefer" $iam) $deploy) -}}
+host: {{ $host | quote }}
+port: {{ $port | quote }}
+user: {{ $user | quote }}
+database: {{ $db | quote }}
+sslMode: {{ $sslMode | toString | quote }}
 {{- end -}}
 
 {{/*

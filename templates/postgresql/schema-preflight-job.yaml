@@ -17,14 +17,24 @@ A pre-install/pre-upgrade hook so it runs before anything is replaced, under
 plain Helm, ntctl, Flux and Argo CD (PreSync) alike, and in-cluster because that
 is usually the only place the database is reachable from.
 
+Host, port, role and database come from values, through the same helpers that
+write each service's Secret or ConfigMap, so they are known on a first install.
+The exception is a console Secret the operator supplies, which is read as-is.
+
+When it runs, from `global.postgresql.schemaPreflight.enabled`:
+  auto   (default) a first install and `helm template` (Argo CD, Flux source
+         rendering). A `helm upgrade` renders no Job, so a release already
+         running gets no new hook.
+  true   every install and upgrade.
+  false  never.
+
 What fails the hook is only a definite answer that a role lacks CREATE. Anything
 else is logged and skipped, because the hook must not block an install the
 services themselves would bring up:
-  - a Secret that does not exist yet. On a first install the chart's own Secrets
-    are created after pre-install hooks, so a password kept there is checked
-    from the first upgrade on; a password in an operator Secret
-    (`global.postgresql.passwordSecret`, `trustguard.database.existingSecret`)
-    is checked on the first install too;
+  - a password that is not readable yet. The chart's own Secrets are created
+    after pre-install hooks, so a password kept there is checked from the next
+    run on; a password in an operator Secret (`global.postgresql.passwordSecret`,
+    `trustguard.database.existingSecret`) is checked on the first install;
   - a login or connection failure: a password that this upgrade is about to
     change, a NetworkPolicy, TLS settings. The service reports those itself.
 
@@ -33,32 +43,39 @@ PostgreSQL checks CREATE on the database before it looks at IF NOT EXISTS, so a
 pre-created schema does not avoid the grant until the services stop issuing
 CREATE SCHEMA for a schema that exists.
 
-Turn it off with `global.postgresql.schemaPreflight.enabled: false`.
 */ -}}
 {{- if eq (include "neuraltrust-platform.postgresql.schemaPreflight.enabled" .) "true" }}
 {{- $pg := default dict (default dict .Values.global).postgresql }}
 {{- $img := default dict $pg.image }}
 {{- $sp := default dict $pg.schemaPreflight }}
 {{- $checks := list }}
-{{- /* The console: read from the Secret it reads, so the check and the
-       service cannot disagree on host, user or database. */}}
+{{- /* The console. When the chart writes the console's Secret
+       (postgresql-secrets), the settings come from the helper that writes it,
+       so they are known on a first install, before that Secret exists. When the
+       operator supplies the Secret, it already exists and is read as-is. */}}
 {{- if ne (include "neuraltrust-platform.postgresql.iam" .) "true" }}
   {{- $cpApp := default dict (index .Values "control-plane-app") }}
   {{- $cpPg := default dict (default dict (default dict $cpApp.controlPlane).components).postgresql }}
   {{- $consoleSecret := (default dict $cpPg.secrets).name | default "postgresql-secrets" }}
+  {{- $chartWrites := and (eq $consoleSecret "postgresql-secrets")
+        (eq (include "neuraltrust-platform.autoGenerateSecrets" .) "true")
+        (not (default dict .Values.global).preserveExistingSecrets)
+        (not (default dict $pg.existingSecret).name) }}
   {{- $pwSecret := $consoleSecret }}
   {{- $pwKey := "POSTGRES_PASSWORD" }}
-  {{- $pwOwner := "chart" }}
   {{- if eq (include "neuraltrust-platform.postgresql.passwordIsExternal" .) "true" }}
     {{- $ref := include "neuraltrust-platform.postgresql.passwordSecretRef" . | fromYaml }}
     {{- $pwSecret = $ref.name }}
     {{- $pwKey = $ref.key | default "POSTGRES_PASSWORD" }}
-    {{- $pwOwner = "operator" }}
   {{- end }}
-  {{- $checks = append $checks (dict
-    "key" "CONSOLE" "label" "console" "schema" "inventory"
-    "settings" $consoleSecret
-    "pwSecret" $pwSecret "pwKey" $pwKey "pwOwner" $pwOwner) }}
+  {{- $console := dict "key" "CONSOLE" "label" "console" "schema" "inventory" "pwSecret" $pwSecret "pwKey" $pwKey }}
+  {{- if $chartWrites }}
+    {{- $conn := include "neuraltrust-platform.postgresql.consoleConn" . | fromYaml }}
+    {{- $_ := merge $console (dict "host" $conn.host "port" $conn.port "user" $conn.user "db" $conn.database "sslMode" $conn.sslMode) }}
+  {{- else }}
+    {{- $_ := set $console "settings" $consoleSecret }}
+  {{- end }}
+  {{- $checks = append $checks $console }}
 {{- end }}
 {{- /* TrustGuard: the scalars its own ConfigMap renders, and the password from
        the Secret its Deployment reads. */}}
@@ -66,8 +83,6 @@ Turn it off with `global.postgresql.schemaPreflight.enabled: false`.
 {{- $tgDb := default dict $tg.database }}
 {{- if and (eq (include "neuraltrust-platform.product.enabled" (dict "ctx" . "product" "trustguard")) "true") (ne (include "neuraltrust-platform.postgres.iamAuth" (dict "ctx" . "database" $tgDb)) "true") }}
   {{- $ref := include "neuraltrust-platform.dbPasswordRef" (dict "ctx" . "db" $tgDb "key" "TRUSTGUARD_DB_PASSWORD") | fromYaml }}
-  {{- $pwOwner := "chart" }}
-  {{- if and $ref.name (ne $ref.name (include "neuraltrust-platform.secretsGenerator.name" .)) }}{{- $pwOwner = "operator" }}{{- end }}
   {{- $checks = append $checks (dict
     "key" "TRUSTGUARD" "label" "trustguard" "schema" "v2"
     "host" (include "neuraltrust-platform.postgres.host" (dict "ctx" . "host" $tgDb.host))
@@ -75,7 +90,7 @@ Turn it off with `global.postgresql.schemaPreflight.enabled: false`.
     "user" (include "neuraltrust-platform.v2.writerUser" (dict "ctx" . "explicit" $tgDb.user "default" "trustguard"))
     "db" (include "neuraltrust-platform.v2.dbName" (dict "ctx" . "explicit" $tgDb.name "external" "trustguard"))
     "sslMode" (include "neuraltrust-platform.postgres.sslMode" (dict "ctx" . "sslMode" $tgDb.sslMode))
-    "pwSecret" ($ref.name | default "trustguard-secrets") "pwKey" ($ref.key | default "DB_PASSWORD") "pwOwner" $pwOwner) }}
+    "pwSecret" ($ref.name | default "trustguard-secrets") "pwKey" ($ref.key | default "DB_PASSWORD")) }}
 {{- end }}
 {{- if $checks }}
 apiVersion: batch/v1
@@ -159,12 +174,12 @@ spec:
                 S="$(printenv "${P}_SSLMODE" || true)"
                 PW="$(printenv "${P}_PASSWORD" || true)"
                 if [ -z "${H}" ] || [ -z "${U}" ] || [ -z "${D}" ]; then
-                  log "${LABEL}: skipped, its connection settings are not readable yet (first install: the chart creates them after this check)."
+                  log "${LABEL}: skipped, its connection settings are not readable from its Secret yet."
                   SKIPPED="${SKIPPED} ${LABEL}"
                   return 0
                 fi
                 if [ -z "${PW}" ]; then
-                  log "${LABEL}: skipped, no password in Secret ${SECRET} (key ${KEY}) yet."
+                  log "${LABEL}: skipped, no password in Secret ${SECRET} (key ${KEY}) yet. On a first install the chart creates its own Secrets after this check; a password in your own Secret is checked."
                   SKIPPED="${SKIPPED} ${LABEL}"
                   return 0
                 fi
@@ -192,7 +207,7 @@ spec:
                     if [ "${RESULT}" != "0:0" ]; then
                       log "  The schema already exists, but its migrations still issue CREATE SCHEMA, which needs CREATE on the database."
                     fi
-                    log "  Without it the ${LABEL} cannot migrate and does not start. As the database owner or an admin, run one of:"
+                    log "  Without it, ${LABEL} cannot migrate and does not start. As the database owner or an admin, run one of:"
                     log "    GRANT CREATE ON DATABASE \"${D}\" TO \"${U}\";"
                     log "    ALTER DATABASE \"${D}\" OWNER TO \"${U}\";"
                     FAILED="${FAILED} ${LABEL}"

@@ -8,21 +8,25 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 - **Schema preflight for a PostgreSQL you provision.** In external mode with
   `global.postgresql.deploy: false` or `global.postgresql.host` set, and
-  `managedBootstrap` off, a `postgresql-schema-preflight` pre-install /
-  pre-upgrade hook Job logs in as the console's role and TrustGuard's role and
-  checks that each can create the schema its migrations create (`inventory`,
-  `v2`). If one cannot, the install or upgrade stops before any workload is
-  replaced, and the Job's log names the role, the database and the `GRANT` to
-  run. Before, the console's `init-db` failed, or the new TrustGuard control
-  plane exited with `v2 schema is not ready` and `helm upgrade --wait` timed out.
+  `managedBootstrap` off, a `postgresql-schema-preflight` hook Job logs in as the
+  console's role and TrustGuard's role and checks that each can create the
+  schema its migrations create (`inventory`, `v2`). If one cannot, the install
+  stops before any workload starts, and the Job's log names the role, the
+  database and the `GRANT` to run. Before, the console's `init-db` failed, or
+  the TrustGuard control plane exited with `v2 schema is not ready` and
+  `helm install --wait` timed out.
+  - `global.postgresql.schemaPreflight.enabled` is `auto` by default: the Job
+    runs on a first install and in `helm template` (Argo CD, Flux source
+    rendering), and a `helm upgrade` renders none, so releases already running
+    are unchanged. `true` also checks every upgrade; `false` turns it off.
   - It only reads; nothing is created or granted.
-  - A Secret that does not exist yet, or a login it cannot make, is logged and
-    skipped. On a first install the chart's own Secrets are created after
-    hooks, so a password kept there is checked from the first upgrade on.
+  - Host, role and database come from values, so both roles are checked on a
+    first install when their passwords are in your own Secrets
+    (`global.postgresql.passwordSecret`, `trustguard.database.existingSecret`).
+    A password the chart stores in its own Secret is not readable until after
+    the hook, so that check is skipped, as is a login it cannot make.
   - Roles on IAM auth are skipped. Hybrid, saas, the in-cluster PostgreSQL and
-    `managedBootstrap` render no Job.
-  - It uses `global.postgresql.image`. Turn it off with
-    `global.postgresql.schemaPreflight.enabled: false`.
+    `managedBootstrap` render no Job. It uses `global.postgresql.image`.
 
 ## [v4.9.1] — 2026-12-07
 
