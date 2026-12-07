@@ -854,6 +854,14 @@ install, missing Secrets/keys are created; later upgrades reuse them with `looku
   `SELECT has_database_privilege(current_user, current_database(), 'CREATE');`.
   This applies where the console and the TrustGuard control plane run (external
   and saas); a hybrid install runs neither and needs no such grant.
+
+  In external mode, a `postgresql-schema-preflight` hook runs that query as
+  each role on a first install and fails it when the answer is `false`
+  (`global.postgresql.schemaPreflight.enabled`: `auto` by default, `true` to
+  check every upgrade too, `false` to turn it off). Host, role and database
+  come from values; passwords are optional references to the Secrets the
+  services read. A password not readable yet (the chart's own Secret, on a
+  first install) or a login that fails is logged and skipped, not fatal.
 - **In-cluster Redis** (`redis`) is passwordless by default. Set
   `global.redis.password` / `global.redis.existingSecret.name` for a hosted /
   authenticated Redis; the chart stores it in the shared `redis-secrets` Secret

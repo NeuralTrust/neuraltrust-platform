@@ -442,6 +442,19 @@ global:
       adminDatabase: postgres # Database the admin connects to
       extensions:
         - pgcrypto # TrustGuard's migrations need it; on Azure, allow-list it first
+    # Hook check for a PostgreSQL you provision (external mode, deploy: false
+    # or host set, managedBootstrap off). Before any workload starts, a short
+    # Job logs in as the console's and TrustGuard's roles and fails the Helm
+    # operation, naming the GRANT to run, when a role cannot create the schema
+    # its migrations create (`inventory`, `v2`). Read-only: it changes nothing
+    # on the database. A password not readable yet (the chart's own Secret, on
+    # a first install) or a failed login is logged and skipped, never fatal.
+    # Uses the image below. Left commented so this block stays out of the
+    # bootstrap Job's input hash (adding it would re-run that Job every time).
+    # schemaPreflight:
+    #   enabled: auto # auto: first install and helm template; true: every
+    #                 # install and upgrade; false: never
+    #   resources: {} # Empty → 50m/32Mi requests, 250m/64Mi limits
     # In-cluster PostgreSQL Deployment image/resources/persistence knobs.
     image:
       repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/postgres

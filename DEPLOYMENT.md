@@ -176,7 +176,9 @@ before installing, or let the chart do it with
 [SECRETS.md](./SECRETS.md)). Application migrations own their own tables. The
 console's and TrustGuard's migrations also create a schema (`inventory` and
 `v2`), so both roles need `CREATE` on their database: own it, or be granted
-`CREATE ON DATABASE`.
+`CREATE ON DATABASE`. On a first install a hook, `postgresql-schema-preflight`,
+checks this and stops the release before any workload starts when a role lacks
+it; set `global.postgresql.schemaPreflight.enabled: true` to check upgrades too.
 
 ## 6. Configure observability
 

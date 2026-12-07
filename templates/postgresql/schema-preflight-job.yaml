@@ -1,0 +1,291 @@
+{{- /*
+Checks, before any workload is replaced, that the roles which create a schema
+when they migrate can do so on a PostgreSQL the operator provisioned:
+
+  - the console's role (POSTGRES_USER on POSTGRES_DB), whose `init-db` creates
+    `inventory`;
+  - TrustGuard's role (`trustguard.database.user` on `trustguard.database.name`),
+    whose control plane creates `v2` at startup.
+
+Without CREATE on its database, the console never starts, and the new
+TrustGuard control-plane pod exits with "v2 schema is not ready": on an upgrade
+the rollout stalls with the old pods serving and `helm upgrade --wait` times out
+with no clear cause. This Job turns that into one failed hook that names the
+role, the database and the GRANT to run.
+
+A pre-install/pre-upgrade hook so it runs before anything is replaced, under
+plain Helm, ntctl, Flux and Argo CD (PreSync) alike, and in-cluster because that
+is usually the only place the database is reachable from.
+
+Host, port, role and database come from values, through the same helpers that
+write each service's Secret or ConfigMap, so they are known on a first install.
+The exception is a console Secret the operator supplies, which is read as-is.
+
+When it runs, from `global.postgresql.schemaPreflight.enabled`:
+  auto   (default) a first install and `helm template` (Argo CD, Flux source
+         rendering). A `helm upgrade` renders no Job, so a release already
+         running gets no new hook.
+  true   every install and upgrade.
+  false  never.
+
+What fails the hook is only a definite answer that a role lacks CREATE. Anything
+else is logged and skipped, because the hook must not block an install the
+services themselves would bring up:
+  - a password that is not readable yet. The chart's own Secrets are created
+    after pre-install hooks, so a password kept there is checked from the next
+    run on; a password in an operator Secret (`global.postgresql.passwordSecret`,
+    `trustguard.database.existingSecret`) is checked on the first install;
+  - a login or connection failure: a password that this upgrade is about to
+    change, a NetworkPolicy, TLS settings. The service reports those itself.
+
+`has_database_privilege(..., 'CREATE')` is what the migrations need today:
+PostgreSQL checks CREATE on the database before it looks at IF NOT EXISTS, so a
+pre-created schema does not avoid the grant until the services stop issuing
+CREATE SCHEMA for a schema that exists.
+
+*/ -}}
+{{- if eq (include "neuraltrust-platform.postgresql.schemaPreflight.enabled" .) "true" }}
+{{- $pg := default dict (default dict .Values.global).postgresql }}
+{{- $img := default dict $pg.image }}
+{{- $sp := default dict $pg.schemaPreflight }}
+{{- $checks := list }}
+{{- /* The console. When the chart writes the console's Secret
+       (postgresql-secrets), the settings come from the helper that writes it,
+       so they are known on a first install, before that Secret exists. When the
+       operator supplies the Secret, it already exists and is read as-is. */}}
+{{- if ne (include "neuraltrust-platform.postgresql.iam" .) "true" }}
+  {{- $cpApp := default dict (index .Values "control-plane-app") }}
+  {{- $cpPg := default dict (default dict (default dict $cpApp.controlPlane).components).postgresql }}
+  {{- $consoleSecret := (default dict $cpPg.secrets).name | default "postgresql-secrets" }}
+  {{- $chartWrites := and (eq $consoleSecret "postgresql-secrets")
+        (eq (include "neuraltrust-platform.autoGenerateSecrets" .) "true")
+        (not (default dict .Values.global).preserveExistingSecrets)
+        (not (default dict $pg.existingSecret).name) }}
+  {{- $pwSecret := $consoleSecret }}
+  {{- $pwKey := "POSTGRES_PASSWORD" }}
+  {{- if eq (include "neuraltrust-platform.postgresql.passwordIsExternal" .) "true" }}
+    {{- $ref := include "neuraltrust-platform.postgresql.passwordSecretRef" . | fromYaml }}
+    {{- $pwSecret = $ref.name }}
+    {{- $pwKey = $ref.key | default "POSTGRES_PASSWORD" }}
+  {{- end }}
+  {{- $console := dict "key" "CONSOLE" "label" "console" "schema" "inventory" "pwSecret" $pwSecret "pwKey" $pwKey }}
+  {{- if $chartWrites }}
+    {{- $conn := include "neuraltrust-platform.postgresql.consoleConn" . | fromYaml }}
+    {{- $_ := merge $console (dict "host" $conn.host "port" $conn.port "user" $conn.user "db" $conn.database "sslMode" $conn.sslMode) }}
+  {{- else }}
+    {{- $_ := set $console "settings" $consoleSecret }}
+  {{- end }}
+  {{- $checks = append $checks $console }}
+{{- end }}
+{{- /* TrustGuard: the scalars its own ConfigMap renders, and the password from
+       the Secret its Deployment reads. */}}
+{{- $tg := default dict .Values.trustguard }}
+{{- $tgDb := default dict $tg.database }}
+{{- if and (eq (include "neuraltrust-platform.product.enabled" (dict "ctx" . "product" "trustguard")) "true") (ne (include "neuraltrust-platform.postgres.iamAuth" (dict "ctx" . "database" $tgDb)) "true") }}
+  {{- $ref := include "neuraltrust-platform.dbPasswordRef" (dict "ctx" . "db" $tgDb "key" "TRUSTGUARD_DB_PASSWORD") | fromYaml }}
+  {{- $checks = append $checks (dict
+    "key" "TRUSTGUARD" "label" "trustguard" "schema" "v2"
+    "host" (include "neuraltrust-platform.postgres.host" (dict "ctx" . "host" $tgDb.host))
+    "port" (include "neuraltrust-platform.postgres.port" (dict "ctx" . "port" $tgDb.port))
+    "user" (include "neuraltrust-platform.v2.writerUser" (dict "ctx" . "explicit" $tgDb.user "default" "trustguard"))
+    "db" (include "neuraltrust-platform.v2.dbName" (dict "ctx" . "explicit" $tgDb.name "external" "trustguard"))
+    "sslMode" (include "neuraltrust-platform.postgres.sslMode" (dict "ctx" . "sslMode" $tgDb.sslMode))
+    "pwSecret" ($ref.name | default "trustguard-secrets") "pwKey" ($ref.key | default "DB_PASSWORD")) }}
+{{- end }}
+{{- if $checks }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: postgresql-schema-preflight
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    {{- /* After the secrets generator (-10), so a password it owns is readable. */}}
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "0"
+    {{- /* A failed run stays, so its log can be read; the next attempt replaces it. */}}
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+  labels:
+    app: postgresql-schema-preflight
+    app.kubernetes.io/name: {{ include "neuraltrust-platform.name" . }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/component: postgresql
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 180
+  template:
+    metadata:
+      labels:
+        app: postgresql-schema-preflight
+        {{- with include "neuraltrust-platform.podLabels" (dict "ctx" . "local" $pg.podLabels "job" true "identity" false) }}
+        {{- . | nindent 8 }}
+        {{- end }}
+      {{- with include "neuraltrust-platform.podAnnotations" (dict "ctx" . "local" $pg.podAnnotations "job" true) }}
+      annotations:
+        {{- . | nindent 8 }}
+      {{- end }}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      {{- if not (include "neuraltrust-platform.isOpenshift" .) }}
+      securityContext:
+        runAsUser: 999
+        runAsGroup: 999
+        runAsNonRoot: true
+      {{- end }}
+      {{- include "neuraltrust-platform.postgresql.imagePullSecrets" . | nindent 6 }}
+      containers:
+        - name: preflight
+          image: {{ include "neuraltrust-platform.image" (dict "repository" $img.repository "tag" $img.tag "global" .Values.global) | quote }}
+          imagePullPolicy: {{ $img.pullPolicy | default "IfNotPresent" }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            runAsNonRoot: true
+            {{- if not (include "neuraltrust-platform.isOpenshift" .) }}
+            runAsUser: 999
+            runAsGroup: 999
+            {{- end }}
+            seccompProfile:
+              type: RuntimeDefault
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -u
+
+              log() { printf '%s\n' "$*"; }
+
+              FAILED=""
+              SKIPPED=""
+
+              # One role. Settings and the password arrive as env vars named
+              # <PREFIX>_HOST ... <PREFIX>_PASSWORD, so no credential is ever a
+              # process argument or a log line.
+              #   check LABEL SCHEMA PREFIX PASSWORD_SECRET PASSWORD_KEY
+              check() {
+                LABEL="$1"; SCHEMA="$2"; P="$3"; SECRET="$4"; KEY="$5"
+                H="$(printenv "${P}_HOST" || true)"
+                PORT="$(printenv "${P}_PORT" || true)"
+                U="$(printenv "${P}_USER" || true)"
+                D="$(printenv "${P}_DB" || true)"
+                S="$(printenv "${P}_SSLMODE" || true)"
+                PW="$(printenv "${P}_PASSWORD" || true)"
+                if [ -z "${H}" ] || [ -z "${U}" ] || [ -z "${D}" ]; then
+                  log "${LABEL}: skipped, its connection settings are not readable from its Secret yet."
+                  SKIPPED="${SKIPPED} ${LABEL}"
+                  return 0
+                fi
+                if [ -z "${PW}" ]; then
+                  log "${LABEL}: skipped, no password in Secret ${SECRET} (key ${KEY}) yet. On a first install the chart creates its own Secrets after this check; a password in your own Secret is checked."
+                  SKIPPED="${SKIPPED} ${LABEL}"
+                  return 0
+                fi
+                # Variables only interpolate when the statement arrives on stdin,
+                # hence the here-document.
+                if ! RESULT="$(PGHOST="${H}" PGPORT="${PORT:-5432}" PGUSER="${U}" PGDATABASE="${D}" \
+                  PGSSLMODE="${S:-prefer}" PGPASSWORD="${PW}" PGCONNECT_TIMEOUT=10 \
+                  psql -X -q -tA -v ON_ERROR_STOP=1 -v s="${SCHEMA}" 2>&1 <<'SQL'
+              SELECT has_database_privilege(current_user, current_database(), 'CREATE')::int
+                || ':' || (SELECT count(*) FROM pg_namespace WHERE nspname = :'s');
+              SQL
+                )"; then
+                  log "${LABEL}: WARNING: could not check as \"${U}\" on ${H}:${PORT:-5432}/${D}, skipped:"
+                  log "  $(printf '%s' "${RESULT}" | head -n 1)"
+                  log "  The service reports a connection or login problem itself when it starts."
+                  SKIPPED="${SKIPPED} ${LABEL}"
+                  return 0
+                fi
+                case "${RESULT}" in
+                  1:*)
+                    log "${LABEL}: ok, role \"${U}\" can create schema \"${SCHEMA}\" in database \"${D}\"."
+                    ;;
+                  0:*)
+                    log "${LABEL}: ERROR: role \"${U}\" cannot create schema \"${SCHEMA}\" in database \"${D}\" on ${H}:${PORT:-5432}."
+                    if [ "${RESULT}" != "0:0" ]; then
+                      log "  The schema already exists, but its migrations still issue CREATE SCHEMA, which needs CREATE on the database."
+                    fi
+                    log "  Without it, ${LABEL} cannot migrate and does not start. As the database owner or an admin, run one of:"
+                    log "    GRANT CREATE ON DATABASE \"${D}\" TO \"${U}\";"
+                    log "    ALTER DATABASE \"${D}\" OWNER TO \"${U}\";"
+                    FAILED="${FAILED} ${LABEL}"
+                    ;;
+                  *)
+                    log "${LABEL}: WARNING: unexpected answer \"${RESULT}\", skipped."
+                    SKIPPED="${SKIPPED} ${LABEL}"
+                    ;;
+                esac
+              }
+              {{- range $c := $checks }}
+              check {{ $c.label | quote }} {{ $c.schema | quote }} {{ $c.key | quote }} {{ $c.pwSecret | quote }} {{ $c.pwKey | quote }}
+              {{- end }}
+
+              if [ -n "${FAILED}" ]; then
+                log ""
+                log "Schema preflight failed for:${FAILED}. Nothing was changed; grant the privileges above and retry."
+                log "To skip this check, set global.postgresql.schemaPreflight.enabled=false."
+                exit 1
+              fi
+              if [ -n "${SKIPPED}" ]; then
+                log "Done, without:${SKIPPED}"
+              else
+                log "Done."
+              fi
+          env:
+            - name: HOME
+              value: "/tmp"
+            {{- range $c := $checks }}
+            {{- if $c.settings }}
+            {{- /* optional, so a Secret not created yet is a skipped check rather
+                   than a hook pod stuck in CreateContainerConfigError. */}}
+            {{- range $suffix, $secretKey := dict "HOST" "POSTGRES_HOST" "PORT" "POSTGRES_PORT" "USER" "POSTGRES_USER" "DB" "POSTGRES_DB" "SSLMODE" "POSTGRES_SSLMODE" }}
+            - name: {{ printf "%s_%s" $c.key $suffix }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $c.settings | quote }}
+                  key: {{ $secretKey }}
+                  optional: true
+            {{- end }}
+            {{- else }}
+            - name: {{ printf "%s_HOST" $c.key }}
+              value: {{ $c.host | quote }}
+            - name: {{ printf "%s_PORT" $c.key }}
+              value: {{ $c.port | quote }}
+            - name: {{ printf "%s_USER" $c.key }}
+              value: {{ $c.user | quote }}
+            - name: {{ printf "%s_DB" $c.key }}
+              value: {{ $c.db | quote }}
+            - name: {{ printf "%s_SSLMODE" $c.key }}
+              value: {{ $c.sslMode | quote }}
+            {{- end }}
+            - name: {{ printf "%s_PASSWORD" $c.key }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $c.pwSecret | quote }}
+                  key: {{ $c.pwKey | quote }}
+                  optional: true
+            {{- end }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            {{- if $sp.resources }}
+            {{- toYaml $sp.resources | nindent 12 }}
+            {{- else }}
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              cpu: 250m
+              memory: 64Mi
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      {{- include "neuraltrust-platform.nodeSelector" (dict "ctx" .) | nindent 6 }}
+      {{- include "neuraltrust-platform.tolerations" (dict "ctx" .) | nindent 6 }}
+      {{- include "neuraltrust-platform.affinity" (dict "ctx" .) | nindent 6 }}
+{{- end }}
+{{- end }}
