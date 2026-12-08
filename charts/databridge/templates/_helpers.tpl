@@ -221,3 +221,21 @@ operator should not have to restate an address the chart already knows.
 {{- printf "http://datacore.%s.svc.cluster.local/internal/v1/enrolment/introspect" .Release.Namespace -}}
 {{- end -}}
 {{- end }}
+
+{{/*
+Where DataBridge pushes its own metrics, or empty when it must not. Opt-in only:
+nothing renders unless global.observability.operationalTelemetry is true, so an
+install that did not opt in keeps a byte-identical ConfigMap and the pods do not
+roll. When opted in, the destination is the one the other control-plane
+services use: global.observability.collector.endpoint when set, else the
+in-release clickstack-collector (collector.autoDiscover, on by default). Empty
+when neither resolves, because DataBridge with metrics on and no endpoint would
+export to the SDK's localhost default and drop every point.
+
+The value is the base URL; the OTel SDK appends /v1/metrics itself.
+*/}}
+{{- define "databridge.opsMetricsEndpoint" -}}
+{{- if eq (include "neuraltrust-platform.operationalTelemetry.enabled" .) "true" -}}
+{{- include "neuraltrust-platform.observability.defaultOtlpEndpoint" . | trim -}}
+{{- end -}}
+{{- end }}
