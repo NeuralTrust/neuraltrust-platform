@@ -12,6 +12,14 @@ data:
   LOG_LEVEL: {{ .Values.config.logLevel | default "info" | quote }}
   APPLICATION_VERSION: {{ .Chart.AppVersion | quote }}
   SHUTDOWN_TIMEOUT: {{ .Values.config.shutdownTimeout | default "90s" | quote }}
+  {{- with include "databridge.opsMetricsEndpoint" . }}
+  {{- /* Operational telemetry (opt-in): connection, disconnect, send-buffer,
+         Execute and peer-forward series plus nt.service.uptime, pushed over
+         OTLP/HTTP. Read by images that ship the exporter; older ones ignore
+         both keys. */}}
+  OTEL_METRICS_ENABLED: "true"
+  OTEL_EXPORTER_OTLP_ENDPOINT: {{ . | quote }}
+  {{- end }}
 
   AUTH_MODE: {{ .Values.auth.mode | default "introspect" | quote }}
   {{- /* Only the modes that call DataCore need its address. */}}
