@@ -60,6 +60,19 @@ config:
   # why the key is always rendered rather than left unset. Set true only when
   # gateways in this cluster really carry entitlements.
   rateLimitEnabled: false
+  # SERVER_WRITE_TIMEOUT: the longest a response may take to write, SSE streams
+  # included. fasthttp starts it when the response starts and does not extend
+  # it per write, so a stream still generating when it expires is cut mid-body:
+  # the client gets no terminal event and an Envoy in front logs UPE. The
+  # binary's own default is 60s, which cuts long completions; 300s covers them.
+  # Whatever fronts the proxy (HTTPRoute, Ingress, load balancer) needs a
+  # timeout at least as long. Set "" to keep the binary default.
+  serverWriteTimeout: "300s"
+  # PROVIDER_REQUEST_TIMEOUT: bounds a whole non-streaming completion, because
+  # providers withhold response headers until generation finishes
+  # (PROVIDER_RESPONSE_HEADER_TIMEOUT follows it). Binary default 60s. Set ""
+  # to keep the binary default.
+  providerRequestTimeout: "300s"
 # PostgreSQL connection (external-capable). Password lives in the secret.
 # In v2 hybrid this block is IGNORED — hybrid workloads envFrom the shared
 # `postgresql-secrets` rendered from `global.postgresql.*` (default user +

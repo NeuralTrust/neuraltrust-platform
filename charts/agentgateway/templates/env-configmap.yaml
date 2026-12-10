@@ -24,6 +24,12 @@ data:
   {{- $rateLimit := false }}
   {{- if hasKey .Values.config "rateLimitEnabled" }}{{- $rateLimit = .Values.config.rateLimitEnabled }}{{- end }}
   RATE_LIMIT_ENABLED: {{ $rateLimit | quote }}
+  {{- with .Values.config.serverWriteTimeout }}
+  SERVER_WRITE_TIMEOUT: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.config.providerRequestTimeout }}
+  PROVIDER_REQUEST_TIMEOUT: {{ . | quote }}
+  {{- end }}
   {{- if $isHybrid }}
   # v2 hybrid: DB_HOST/DB_PORT/DB_USER/DB_NAME/DB_PASSWORD/DB_SSL_MODE are supplied
   # through the shared `postgresql-secrets` Secret (via envFrom on the Deployment).
