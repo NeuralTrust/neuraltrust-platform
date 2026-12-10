@@ -475,7 +475,10 @@ single `*.platform.example.com` wildcard does not: wildcards match one label.
 
 `gatewayApi.timeouts` sets HTTPRoute rule timeouts on every route. Leave it
 empty to keep the implementation's default; Envoy-based Gateways default to
-15s, which cuts long LLM streams, so set `request` there.
+15s, which cuts long LLM streams, so set `request` there. AgentGateway itself
+stops writing a response `agentgateway.config.serverWriteTimeout` (300s) after
+its first byte, streams included. The route's `request` timeout counts from the
+request, so it also has to cover the time before that first byte.
 
 On GKE, the Gateway health-checks `/` unless a `HealthCheckPolicy` says
 otherwise. When the cluster serves that CRD, the chart renders one per backend

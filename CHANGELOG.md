@@ -4,6 +4,23 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Fixed
+
+- **AgentGateway no longer cuts streamed LLM responses after one minute.** The
+  chart left `SERVER_WRITE_TIMEOUT` and `PROVIDER_REQUEST_TIMEOUT` to the
+  binary's 60s. fasthttp applies the write timeout to the whole response, so a
+  stream still generating 60s after its first byte was closed mid-body: the
+  client got no terminal event (`response.completed`, `message_stop`…), no
+  usage was recorded, and an Envoy in front logged `UPE`. Both now default to
+  300s through `agentgateway.config.serverWriteTimeout` and
+  `agentgateway.config.providerRequestTimeout`. Set either to `""` to keep
+  the binary default; an `extraEnv` entry still wins. Whatever fronts the proxy
+  (HTTPRoute, Ingress, load balancer) needs a timeout at least as long. The
+  values reach the admin and MCP planes too: MCP agent tools, which
+  take three quarters of the write timeout, now get up to 225s instead of 45s,
+  and a provider that never answers fails after 300s instead of 60s. On
+  upgrade the AgentGateway pods restart with the new values.
+
 ## [v4.10.1] — 2026-12-07
 
 ### Fixed
