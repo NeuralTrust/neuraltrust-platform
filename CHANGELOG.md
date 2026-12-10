@@ -4,6 +4,19 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Added
+
+- **`trustguard.config.trustgateMcpHosts`** tells TrustGuard the hosts TrustGate
+  serves MCP on, as `TRUSTGUARD_V2_TRUSTGATE_MCP_HOSTS`. With them TrustGuard
+  places an agent hook's MCP call through TrustGate on its server (Gmail,
+  Linear, ...), so Controls scoped to a server act at the hook as well as in
+  TrustGate. Left empty, TrustGuard reads TrustGate's own `MCP_BASE_DOMAIN`
+  from `agentgateway-env-vars` when this release installs TrustGate, so an
+  overridden `agentgateway.config.mcpBaseDomain` is followed too; restart
+  TrustGuard after changing only that value. Set it yourself when TrustGate
+  runs elsewhere or also serves extra MCP base domains. Unset, TrustGuard warns
+  at start; TrustGuard images without the setting ignore it.
+
 ## [v4.10.1] — 2026-12-07
 
 ### Fixed

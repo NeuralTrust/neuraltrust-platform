@@ -104,6 +104,9 @@ spec:
           value: {{ printf "%s/tls.key" (include "trustguard.configSyncTls.mountPath" .) | quote }}
         {{- end }}
         {{- include "neuraltrust-platform.trustguardClientEnv" (dict "ctx" . "idVar" "TRUSTGUARD_PLATFORM_CLIENT_ID" "secretVar" "TRUSTGUARD_PLATFORM_CLIENT_SECRET") | nindent 8 }}
+        {{- with include "trustguard.trustgateMcpHostsEnv" (dict "ctx" . "skip" .Values.controlPlane.extraEnv) | trim }}
+        {{- . | nindent 8 }}
+        {{- end }}
         {{- include "neuraltrust-platform.proxy-env" (dict "ctx" . "skip" .Values.controlPlane.extraEnv) | nindent 8 }}
         {{- include "neuraltrust-platform.customCaCert.env" (dict "runtime" "go" "ctx" . "skip" .Values.controlPlane.extraEnv) | nindent 8 }}
         {{- include "neuraltrust-platform.redis.cloudEnv" (dict "ctx" . "skip" .Values.controlPlane.extraEnv) | nindent 8 }}
