@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.10.4] — 2026-12-10
+
 ### Fixed
 
 - **AgentGateway no longer cuts streamed LLM responses after one minute.** The
