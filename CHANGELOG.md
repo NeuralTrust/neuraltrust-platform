@@ -4,6 +4,19 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Added
+
+- **DataBridge metrics with operational telemetry (saas).** With
+  `global.observability.operationalTelemetry: true`, DataBridge now pushes its
+  own metrics over OTLP: connected DataAgents, disconnects by reason,
+  send-buffer saturation, query and peer-forward latency, and
+  `nt.service.uptime`. They go where the other control-plane services send
+  theirs: `global.observability.collector.endpoint` when set, else the
+  in-release `clickstack-collector`, with its token. Off by default; installs
+  that have not opted in render an unchanged DataBridge and its pods do not
+  roll. Takes effect with a DataBridge image that includes the exporter; older
+  images ignore the new keys.
+
 ## [v4.10.1] — 2026-12-07
 
 ### Fixed
