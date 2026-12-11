@@ -80,6 +80,9 @@ assert_env_value "$out11c" neuraltrust-watchdog watchdog OTEL_EXPORTER_OTLP_ENDP
   "red-teaming: watchdog has no default OTLP endpoint without egress"
 assert_env_value "$out11c" neuraltrust-watchdog watchdog OPENTELEMETRY_AUTH_TOKEN ABSENT \
   "red-teaming: watchdog has no hosted auth token"
+# hostedExport (default true) no longer turns watchdog's log export on.
+assert_not_contains "$out11c" '^ +logExport:$' \
+  "red-teaming: watchdog logExport stays off without a ClickStack path"
 
 blue "==> Scenario 11d: positive slices compose pairwise and all together"
 out11d1="$TMP/scenario-trustgate-trustguard.yaml"

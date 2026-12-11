@@ -52,54 +52,6 @@ ServiceAccount name resolver.
 {{- end }}
 
 {{/*
-Hosted OTLP endpoint from global.observability.hostedExport (collector-less path).
-*/}}
-{{- define "neuraltrust-watchdog.hostedEndpoint" -}}
-{{- $obs := default dict (default dict .Values.global).observability -}}
-{{- $hosted := default dict $obs.hostedExport -}}
-{{- default "https://collector.neuraltrust.ai" $hosted.endpoint -}}
-{{- end }}
-
-{{/*
-Whether the collector-less hosted OTLP path is enabled for watchdog side
-effects (logExport auto-enable, log-export RBAC). Defaults true when the key
-is unset; an explicit false (bool or string) stays false.
-
-Do NOT use Sprig `default true $hosted.enabled` — Sprig treats boolean false
-as empty, so `hostedExport.enabled: false` would resolve back to true.
-*/}}
-{{- define "neuraltrust-watchdog.hostedExportEnabled" -}}
-{{- $obs := default dict (default dict .Values.global).observability -}}
-{{- $hosted := default dict $obs.hostedExport -}}
-{{- if hasKey $hosted "enabled" -}}
-{{- $raw := $hosted.enabled -}}
-{{- if kindIs "bool" $raw -}}
-{{- if $raw -}}true{{- end -}}
-{{- else -}}
-{{- $v := toString $raw | trim | lower -}}
-{{- if has $v (list "true" "yes" "on" "1") -}}true{{- end -}}
-{{- end -}}
-{{- else -}}
-true
-{{- end -}}
-{{- end }}
-
-{{/*
-Hosted-export token Secret name (operator-owned or umbrella tokenValue path).
-*/}}
-{{- define "neuraltrust-watchdog.hostedTokenSecretName" -}}
-{{- $obs := default dict (default dict .Values.global).observability -}}
-{{- $auth := default dict (default dict $obs.hostedExport).auth -}}
-{{- default "neuraltrust-observability-token" $auth.tokenSecretName -}}
-{{- end }}
-
-{{- define "neuraltrust-watchdog.hostedTokenSecretKey" -}}
-{{- $obs := default dict (default dict .Values.global).observability -}}
-{{- $auth := default dict (default dict $obs.hostedExport).auth -}}
-{{- default "token" $auth.tokenSecretKey -}}
-{{- end }}
-
-{{/*
 Resolved image reference. Honors umbrella global.imageRegistry if set.
 */}}
 {{- define "neuraltrust-watchdog.image" -}}

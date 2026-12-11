@@ -4,6 +4,27 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Changed
+
+- **Watchdog no longer reads `global.observability.hostedExport`.** That block
+  now configures only the umbrella OpenTelemetry Collector. Watchdog's log
+  export turns itself on only when watchdog has a ClickStack OTLP path: the
+  in-release collector in external and saas mode, or the DataAgent egress
+  collector in hybrid. Before, the `hostedExport.enabled: true` default also
+  turned it on, with its `pods/log` permission, on installs with no such path
+  (data-plane-only hybrid, or dedicated without TrustGate or TrustGuard), where
+  its OTLP logs had no endpoint. On upgrade those installs lose the `logExport`
+  block and the `pods/log` rule; set `watchdog.logExport.enabled` and
+  `watchdog.rbac.logExport.enabled` to keep them. Other installs render the
+  same.
+- **`watchdog.telemetry.otlp.headers` is accepted only in external and saas
+  mode.** In hybrid, watchdog's telemetry reaches NeuralTrust only through the
+  DataAgent egress collector, which authenticates with the DataAgent enrolment,
+  so a static OTLP auth header has no place on that path. A hybrid or dedicated
+  render with the value set now fails with a message naming it; unset it before
+  upgrading. `watchdog.telemetry.otlp.endpoint` still overrides the default in
+  every mode.
+
 ## [v4.10.4] — 2026-12-10
 
 ### Fixed
