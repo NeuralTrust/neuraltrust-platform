@@ -166,8 +166,11 @@ networkPolicy:
 #   hybrid with DataAgent egress → clickstack-egress-collector.<ns>:4318
 #              (no app Authorization header)
 #   otherwise (e.g. data-plane-only hybrid) → no default
-# Break-glass: set telemetry.otlp.endpoint / headers explicitly (e.g. legacy
-# collector.neuraltrust.ai). hostedExport no longer defaults watchdog OTLP.
+# telemetry.otlp.endpoint overrides the default (a collector you run).
+# telemetry.otlp.headers is accepted only with deploymentMode external or saas;
+# hybrid and dedicated renders fail if it is set, because no static OTLP auth
+# header may ride on the path to NeuralTrust. global.observability.hostedExport
+# does not affect watchdog.
 # Empty endpoint → OTel SDK no-op providers (graceful no-egress).
 telemetry:
   serviceName: neuraltrust-watchdog
@@ -223,11 +226,12 @@ kindDefaults:
   deployment_health:
     thresholds: {maxRestartsPerInterval: 3, minAvailableRatio: 1.0}
 # Log bridge: tail ERROR/WARN, redact secrets, ship via OTLP / pull / bundle.
-# Auto-enables when ClickStack OTLP is wired (external collector or hybrid
-# egress) or when legacy hostedExport remains enabled. Defaults sources to the
-# release namespace. Pull transport requires server.authToken.
+# Auto-enables only when ClickStack OTLP is wired (external / saas collector or
+# hybrid egress); otherwise set logExport.enabled and rbac.logExport.enabled.
+# Defaults sources to the release namespace. Pull transport requires
+# server.authToken.
 logExport:
-  # When true, ClickStack (or legacy hostedExport) automatically enables
+  # When true, a ClickStack OTLP path (external / saas / hybrid egress) enables
   # ERROR/WARN OTLP log export. Set false to keep check-status metrics while
   # disabling remote logs.
   autoEnabled: true

@@ -50,7 +50,13 @@ hybrid with a DataAgent egress Service, watchdog points at
 `http://clickstack-egress-collector.<ns>.svc.cluster.local:4318` with no
 `OPENTELEMETRY_AUTH_TOKEN`. Data-plane-only hybrid has no egress and therefore
 no default watchdog OTLP endpoint — set `watchdog.telemetry.otlp.endpoint`
-explicitly if needed.
+explicitly if needed. Without a ClickStack path, watchdog's log export does not
+turn itself on; set `watchdog.logExport.enabled` and
+`watchdog.rbac.logExport.enabled` to `true` to keep it.
+`watchdog.telemetry.otlp.headers` is accepted only in external and saas mode:
+no static OTLP auth header may ride on a hybrid install's path to NeuralTrust,
+and the render fails if one is set. `global.observability.hostedExport` applies
+to the umbrella OpenTelemetry Collector only, not to watchdog.
 
 ## Operational telemetry (opt-in)
 

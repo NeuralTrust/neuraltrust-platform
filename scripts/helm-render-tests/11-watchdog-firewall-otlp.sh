@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Render scenarios 10, 10e, 10b, 10b2, 10b3, 10b4b, 10b5, 10b6, 10c1, 10b7, 10b9, 10c0, 10c, 10d, 10f, 10g. Run through scripts/test-helm-render.sh.
+# Render scenarios 10, 10e, 10e2, 10b, 10b2, 10b3, 10b4b, 10b5, 10b6, 10c1, 10b7, 10b9, 10c0, 10c, 10d, 10f, 10g. Run through scripts/test-helm-render.sh.
 
 source "$(dirname "$0")/lib.sh"
 suite_full || exit 0
@@ -36,10 +36,13 @@ assert_not_contains "$out10" 'name: neuraltrust-observability-token' \
   "hostedExport false: observability token Secret is omitted"
 assert_not_contains "$out10" 'collector\.neuraltrust\.ai' \
   "hostedExport false: no collector.neuraltrust.ai default on watchdog path"
+assert_contains "$out10" '^ +logExport:$' \
+  "watchdog hybrid with egress: logExport auto-enables on the ClickStack path"
 
-blue "==> Scenario 10e: watchdog telemetry.otlp.endpoint override wins"
+blue "==> Scenario 10e: watchdog telemetry.otlp.endpoint override wins (external)"
 out10e="$TMP/scenario-watchdog-otlp-override.yaml"
 render_default "$out10e" \
+  --set global.deploymentMode=external \
   --set watchdog.enabled=true \
   --set watchdog.telemetry.otlp.endpoint=https://otel.example.com:4318 \
   --set watchdog.telemetry.otlp.headers='authorization=test-token'
@@ -51,6 +54,26 @@ assert_env_value "$out10e" neuraltrust-watchdog watchdog OTEL_EXPORTER_OTLP_HEAD
   "watchdog override: explicit otlp.headers wins over collector secret mount"
 assert_env_value "$out10e" neuraltrust-watchdog watchdog OPENTELEMETRY_AUTH_TOKEN ABSENT \
   "watchdog override: no hosted auth token alongside break-glass headers"
+
+blue "==> Scenario 10e2: hybrid accepts an endpoint override but no static OTLP header"
+out10e2="$TMP/scenario-watchdog-otlp-override-hybrid.yaml"
+render_default "$out10e2" \
+  --set watchdog.enabled=true \
+  --set watchdog.telemetry.otlp.endpoint=https://otel.example.com:4318
+assert_env_value "$out10e2" neuraltrust-watchdog watchdog OTEL_EXPORTER_OTLP_ENDPOINT \
+  'https://otel.example.com:4318' \
+  "watchdog hybrid override: explicit otlp.endpoint wins over the egress default"
+assert_env_value "$out10e2" neuraltrust-watchdog watchdog OTEL_EXPORTER_OTLP_HEADERS ABSENT \
+  "watchdog hybrid override: no OTLP header"
+assert_render_fails_with 'watchdog.telemetry.otlp.headers is only supported with global.deploymentMode=external or saas' \
+  "watchdog hybrid: a static otlp.headers value fails the render" \
+  --set watchdog.enabled=true \
+  --set watchdog.telemetry.otlp.headers='authorization=test-token'
+assert_render_fails_with 'watchdog.telemetry.otlp.headers is only supported with global.deploymentMode=external or saas' \
+  "watchdog hybrid: otlp.headers fails even next to an endpoint override" \
+  --set watchdog.enabled=true \
+  --set watchdog.telemetry.otlp.endpoint=https://otel.example.com:4318 \
+  --set watchdog.telemetry.otlp.headers='authorization=test-token'
 
 blue "==> Scenario 10b: Firewall follows the TrustGuard product gate"
 out10b="$TMP/scenario-firewall-disabled.yaml"

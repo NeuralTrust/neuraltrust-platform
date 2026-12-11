@@ -67,11 +67,11 @@ data:
     kindDefaults:
       {{- toYaml . | nindent 6 }}
     {{- end }}
-    {{- /* Auto logExport when ClickStack OTLP is wired (external / hybrid egress)
-           or the legacy hosted path is still enabled. Explicit false on
-           hostedExport must not keep auto-enable when no ClickStack path exists.
-           Prefer global.products for hybrid so subchart-scoped renders agree
-           with the StatefulSet (agentgateway values are umbrella-injected here). */ -}}
+    {{- /* Auto logExport only when ClickStack OTLP is wired (external / saas
+           collector, or the hybrid DataAgent egress). The collector-less
+           hostedExport path no longer turns it on (AUT-975). Prefer
+           global.products for hybrid so subchart-scoped renders agree with the
+           StatefulSet (agentgateway values are umbrella-injected here). */ -}}
     {{- $hybridEgress := and
       (eq (include "neuraltrust-platform.isHybrid" .) "true")
       (or
@@ -80,7 +80,7 @@ data:
       )
     -}}
     {{- $clickstackOtlp := or (eq (include "neuraltrust-platform.isExternal" .) "true") $hybridEgress -}}
-    {{- $autoLogExport := and .Values.logExport.autoEnabled (or $clickstackOtlp (eq (include "neuraltrust-watchdog.hostedExportEnabled" .) "true")) -}}
+    {{- $autoLogExport := and .Values.logExport.autoEnabled $clickstackOtlp -}}
     {{- if or .Values.logExport.enabled $autoLogExport }}
     logExport:
       enabled: true
