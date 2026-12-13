@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.11.1] — 2026-12-13
+
 ### Fixed
 
 - **The hybrid egress Service name can be overridden with the documented key.**
