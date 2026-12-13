@@ -40,7 +40,7 @@ spec:
             {{- include "neuraltrust-platform.monitoring.alertLabels" . | nindent 12 }}
           annotations:
             summary: "OpenTelemetry Collector is unreachable"
-            description: "The in-chart OTel Collector pod has not exposed metrics for 5m. Outbound observability data may be queueing on disk; check the collector pod status."
+            description: "The in-chart OTel Collector pod has not exposed metrics for 5m; check the collector pod status."
         - alert: NeuralTrustOTelCollectorRefusedSpans
           expr: rate(otelcol_receiver_refused_spans_total[5m]) > 0
           for: 10m
@@ -49,7 +49,7 @@ spec:
             {{- include "neuraltrust-platform.monitoring.alertLabels" . | nindent 12 }}
           annotations:
             summary: "OTel Collector is refusing spans"
-            description: "The collector has refused spans for 10m, indicating back-pressure. Verify the file_storage buffer is mounted and the upstream exporter (collector.neuraltrust.ai) is reachable."
+            description: "The collector has refused spans for 10m, indicating back-pressure. Check its memory limit and the exporters you configured."
         - alert: NeuralTrustOTelCollectorExportFailures
           expr: rate(otelcol_exporter_send_failed_spans_total[5m]) > 0
           for: 15m
@@ -58,5 +58,5 @@ spec:
             {{- include "neuraltrust-platform.monitoring.alertLabels" . | nindent 12 }}
           annotations:
             summary: "OTel Collector cannot export to upstream"
-            description: "Persistent export failures for 15m. Check the proxy, TLS bundle, and bearer token."
+            description: "Persistent export failures for 15m. Check the proxy, TLS bundle and credentials of the exporters you configured."
 {{- end }}

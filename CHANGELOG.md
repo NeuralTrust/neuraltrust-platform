@@ -6,17 +6,33 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ### Changed
 
-- **Watchdog no longer reads `global.observability.hostedExport`.** That block
-  now configures only the umbrella OpenTelemetry Collector. Watchdog's log
-  export turns itself on only when watchdog has a ClickStack OTLP path: the
-  in-release collector in external and saas mode, or the DataAgent egress
-  collector in hybrid. Before, the `hostedExport.enabled: true` default also
-  turned it on, with its `pods/log` permission, on installs with no such path
-  (data-plane-only hybrid, or dedicated without TrustGate or TrustGuard), where
-  its OTLP logs had no endpoint. On upgrade those installs lose the `logExport`
-  block and the `pods/log` rule; set `watchdog.logExport.enabled` and
-  `watchdog.rbac.logExport.enabled` to keep them. Other installs render the
-  same.
+- **Hybrid sends NeuralTrust only allowlisted health metrics, and no traces.**
+  The DataAgent egress collector now drops operational traces instead of
+  forwarding them. Metrics leave only with
+  `global.observability.operationalTelemetry: true`, and then only six metrics
+  (`http.server.request.duration`, `agentgateway.request.outcome_total`,
+  `trustguard.evaluate.requests`, `trustguard.evaluate.duration`,
+  `nt.service.uptime`, `watchdog.up`) with a fixed set of datapoint and
+  resource attributes. The pod name leaves only as a SHA-256 hash. Product
+  logs, the hybrid metadata contract, are unchanged. The egress collector
+  restarts once on upgrade with the new configuration.
+- **`global.observability.hostedExport` is removed, with the umbrella
+  collector's exporter to `collector.neuraltrust.ai`.** That endpoint is
+  retired, and the exporter rendered only when you supplied a token. The
+  umbrella collector now keeps everything in your cluster, and watchdog no
+  longer reads the block. If you set `hostedExport` in your values, it is
+  ignored and you can delete it. A `neuraltrust-observability-token` Secret
+  the chart created is removed on upgrade; nothing reads it any more.
+- **Watchdog exports pod logs to NeuralTrust only when you ask it to.** Its log
+  export turns itself on only in external and saas mode, where it sends to the
+  in-release collector and the logs stay in your cluster. In hybrid and
+  dedicated mode its OTLP path leads to NeuralTrust, so the `logExport` block
+  and the `pods/log` permission now render only when you set
+  `watchdog.logExport.enabled` and `watchdog.rbac.logExport.enabled`. Before,
+  enabling watchdog in hybrid also exported the ERROR and WARN lines of your
+  pods to NeuralTrust, and the `hostedExport.enabled: true` default turned log
+  export on even where it had no endpoint. Set both values to keep the previous
+  behaviour. External and saas installs render the same.
 - **`watchdog.telemetry.otlp.headers` is accepted only in external and saas
   mode.** In hybrid, watchdog's telemetry reaches NeuralTrust only through the
   DataAgent egress collector, which authenticates with the DataAgent enrolment,

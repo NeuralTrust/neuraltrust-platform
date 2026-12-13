@@ -132,9 +132,6 @@ global:
   superadmin:
     existingSecret:
       name: "onprem-superadmin"
-  observability:
-    hostedExport:
-      enabled: false
 
 trustguard:
   firewall:
@@ -161,9 +158,6 @@ the console as OTLP log records read back in Telemetry → Logs (see
 > deployed `data-plane-api` in external and saas unless `dataPlane` was `false`.
 > Add `global.products.dataPlane: true` to your values before upgrading, or
 > `helm upgrade` removes it. Installs made with `ntctl` already carry the flag.
-
-`hostedExport.enabled: false` removes the umbrella collector's hosted telemetry
-exporter; keep it `false` for no-egress deployments.
 
 ### 4. Install
 
@@ -278,8 +272,7 @@ OTLP senders -> ClickStack OTel Collector -> ClickHouse
 ```
 
 AlertEngine is the supported detection, SIEM, and integration path for external
-deployments. Disabling hosted observability export does not disable AlertEngine
-or the ClickStack-to-ClickHouse pipeline. See
+deployments. See
 `[docs/observability.md](./docs/observability.md)`.
 
 ## Datastores
@@ -429,16 +422,13 @@ global:
   imageRegistry: "<registry>/neuraltrust"
   firewall:
     deploy: true   # no path to the NeuralTrust-hosted Firewall
-  observability:
-    hostedExport:
-      enabled: false
 ```
 
 A disconnected cluster cannot reach the NeuralTrust-hosted Firewall, so it runs
 the Firewall in-cluster; mirror the `firewall-cpu` (or `firewall-gpu`) image too.
 
 Mirror **every** required image, including the ClickHouse and ClickStack
-collector images. With hosted export and observability off, `imageRegistry`
+collector images. With `global.observability` off, `imageRegistry`
 rewrites the full external image set on its own — verify with
 `helm template ... | grep image:`. If you enable `global.observability`, also
 override `global.observability.collector.image.repository`; that one repository

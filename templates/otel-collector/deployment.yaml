@@ -1,9 +1,6 @@
 {{- if include "neuraltrust-platform.otelCollector.enabled" . }}
 {{- $obs := default dict (default dict .Values.global).observability -}}
 {{- $coll := default dict $obs.collector -}}
-{{- $hosted := default dict $obs.hostedExport -}}
-{{- $auth := default dict $hosted.auth -}}
-{{- $renderHosted := include "neuraltrust-platform.otelCollector.hostedExportRender" . -}}
 {{- $bufferPVC := default dict $coll.bufferPVC -}}
 {{- $bufEnabled := true -}}
 {{- if hasKey $bufferPVC "enabled" -}}
@@ -64,13 +61,6 @@ spec:
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.namespace
-            {{- if $renderHosted }}
-            - name: NT_OBSERVABILITY_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: {{ default "neuraltrust-observability-token" $auth.tokenSecretName }}
-                  key: {{ default "token" $auth.tokenSecretKey }}
-            {{- end }}
             {{- include "neuraltrust-platform.proxy-env" . | nindent 12 }}
             {{- include "neuraltrust-platform.customCaCert.env" (dict "runtime" "go" "ctx" .) | nindent 12 }}
           ports:
@@ -137,11 +127,6 @@ spec:
             - name: tmp
               mountPath: /tmp
             {{- include "neuraltrust-platform.customCaCert.volumeMount" . | nindent 12 }}
-            {{- if and $renderHosted $auth.tlsCaSecretName }}
-            - name: ca-bundle
-              mountPath: /etc/otelcol/ca
-              readOnly: true
-            {{- end }}
       volumes:
         - name: config
           configMap:
@@ -154,14 +139,6 @@ spec:
         - name: buffer
           persistentVolumeClaim:
             claimName: {{ include "neuraltrust-platform.otelCollector.fullname" . }}-buffer
-        {{- end }}
-        {{- if and $renderHosted $auth.tlsCaSecretName }}
-        - name: ca-bundle
-          secret:
-            secretName: {{ $auth.tlsCaSecretName }}
-            items:
-              - key: ca.crt
-                path: ca.crt
         {{- end }}
       {{- include "neuraltrust-platform.nodeSelector" (dict "ctx" . "local" $coll.nodeSelector) | nindent 6 }}
       {{- include "neuraltrust-platform.tolerations" (dict "ctx" . "local" $coll.tolerations) | nindent 6 }}

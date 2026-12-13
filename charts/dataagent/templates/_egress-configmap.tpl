@@ -1,5 +1,10 @@
 {{- define "dataagent.egressConfigmapData" -}}
 {{- $egressCfg := default dict (default dict (default dict .Values.global).clickstack).egress -}}
+{{- /* Metrics leave for NeuralTrust only with the operator's consent
+       (global.observability.operationalTelemetry), and then only the support
+       telemetry allowlist below. Traces never leave. Product logs are the
+       mandatory hybrid contract and pass unchanged. */ -}}
+{{- $supportMetrics := eq (include "neuraltrust-platform.operationalTelemetry.enabled" .) "true" -}}
 extensions:
   health_check:
     # Default global.clickstack.egress.listenHost "::" → [::]:port (dual-stack
@@ -47,8 +52,36 @@ processors:
     send_batch_size: 200
     send_batch_max_size: 200
     timeout: 1s
+  {{- if $supportMetrics }}
+  # Support telemetry allowlist: these metric names, these datapoint attribute
+  # keys, these resource attribute keys. Everything else is dropped here,
+  # before it leaves the cluster.
+  filter/support_metrics:
+    error_mode: ignore
+    metrics:
+      metric:
+        - 'not IsMatch(metric.name, "{{ include "neuraltrust-platform.supportTelemetry.metricNamesRegex" . }}")'
+  transform/support_metrics:
+    error_mode: ignore
+    metric_statements:
+      - context: datapoint
+        statements:
+          - 'keep_matching_keys(datapoint.attributes, "{{ include "neuraltrust-platform.supportTelemetry.pointAttributesRegex" . }}")'
+      - context: scope
+        statements:
+          - 'delete_matching_keys(scope.attributes, ".*")'
+      - context: resource
+        statements:
+          - 'set(resource.attributes["service.instance.id"], SHA256(resource.attributes["service.instance.id"])) where resource.attributes["service.instance.id"] != nil'
+          - 'set(resource.attributes["nt.deployment_mode"], "{{ .Values.global.deploymentMode | default "hybrid" }}")'
+          - 'set(resource.attributes["nt.support_sender"], "clickstack-egress-collector")'
+          - 'keep_matching_keys(resource.attributes, "{{ include "neuraltrust-platform.supportTelemetry.resourceAttributesRegex" . }}")'
+  {{- end }}
 
 exporters:
+  # Accepts what must not leave (operational traces, and metrics without
+  # consent), so senders never see export errors.
+  nop: {}
   otlphttp/saas:
     endpoint: {{ include "neuraltrust-platform.clickstackEgress.saasEndpoint" . | quote }}
     auth:
@@ -90,12 +123,17 @@ service:
       exporters: [otlphttp/saas]
     traces:
       receivers: [otlp]
-      processors: [memory_limiter, batch]
-      exporters: [otlphttp/saas]
+      processors: [memory_limiter]
+      exporters: [nop]
     metrics:
       receivers: [otlp]
-      processors: [memory_limiter, batch]
+      {{- if $supportMetrics }}
+      processors: [memory_limiter, filter/support_metrics, transform/support_metrics, batch]
       exporters: [otlphttp/saas]
+      {{- else }}
+      processors: [memory_limiter]
+      exporters: [nop]
+      {{- end }}
   telemetry:
     logs:
       level: info

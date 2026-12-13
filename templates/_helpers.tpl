@@ -3929,6 +3929,25 @@ NeuralTrust, so nothing renders them on by default.
 {{- if eq (toString (default false $obs.operationalTelemetry)) "true" -}}true{{- end -}}
 {{- end -}}
 
+{{/*
+Support telemetry allowlist: the only metric names, datapoint attribute keys
+and resource attribute keys an install may send to NeuralTrust. Every value
+these keys take comes from a fixed set in the product code. The public
+docs list the same set; change both together. Dots are written [.] so
+the patterns need no escaping in YAML or OTTL strings.
+*/}}
+{{- define "neuraltrust-platform.supportTelemetry.metricNamesRegex" -}}
+^(http[.]server[.]request[.]duration|agentgateway[.]request[.]outcome_total|trustguard[.]evaluate[.]requests|trustguard[.]evaluate[.]duration|nt[.]service[.]uptime|watchdog[.]up)$
+{{- end -}}
+
+{{- define "neuraltrust-platform.supportTelemetry.pointAttributesRegex" -}}
+^(http[.]request[.]method|http[.]route|http[.]response[.]status_class|http[.]response[.]status_code|plane|route|outcome|operation|effectiveOutcome|status|engine)$
+{{- end -}}
+
+{{- define "neuraltrust-platform.supportTelemetry.resourceAttributesRegex" -}}
+^(service[.]name|service[.]version|service[.]instance[.]id|nt[.]deployment_mode|nt[.]support_sender)$
+{{- end -}}
+
 {{- define "neuraltrust-platform.clickstackEgress.endpointHost" -}}
 {{- printf "%s.%s.svc.cluster.local" (include "neuraltrust-platform.clickstackEgress.fullname" .) .Release.Namespace -}}
 {{- end }}

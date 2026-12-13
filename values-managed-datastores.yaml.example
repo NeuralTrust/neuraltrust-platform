@@ -142,9 +142,6 @@ global:
     deploy: false
     host: "redis.example.com"
     tls: "true"
-  observability:
-    hostedExport:
-      enabled: false
   # ClickHouse, named once for every consumer (AUT-636). Two ports because the
   # consumers split by protocol: DataCore, AlertEngine and watchdog speak the
   # native protocol, data-plane-api and the ClickStack collector use HTTP.

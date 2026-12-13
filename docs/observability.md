@@ -7,16 +7,14 @@ The chart has two distinct OpenTelemetry collector roles.
 The umbrella collector is controlled by `global.observability.*` and is
 available in hybrid and external modes. It receives component OTLP, scrapes
 supported Prometheus endpoints, collects Kubernetes signals, redacts sensitive
-payload attributes, and can export to hosted observability.
-
-For local-only collection:
+payload attributes. It has no exporter to NeuralTrust: add your own backend
+with `global.observability.collector.extraExporters` and
+`extraServicePipelines`.
 
 ```yaml
 global:
   observability:
     enabled: true
-    hostedExport:
-      enabled: false
 ```
 
 The chart does not install Prometheus or Grafana. When
@@ -55,8 +53,7 @@ turn itself on; set `watchdog.logExport.enabled` and
 `watchdog.rbac.logExport.enabled` to `true` to keep it.
 `watchdog.telemetry.otlp.headers` is accepted only in external and saas mode:
 no static OTLP auth header may ride on a hybrid install's path to NeuralTrust,
-and the render fails if one is set. `global.observability.hostedExport` applies
-to the umbrella OpenTelemetry Collector only, not to watchdog.
+and the render fails if one is set.
 
 ## Operational telemetry (opt-in)
 
@@ -114,8 +111,7 @@ AlertEngine evaluates rules over it.
 Watchdog in external mode uses
 `http://clickstack-collector.<ns>.svc.cluster.local:4318` and mounts
 `OTEL_EXPORTER_OTLP_HEADERS` from `clickstack-collector-secrets` — the same
-raw token the collector enforces. It does **not** default to
-`collector.neuraltrust.ai` or `neuraltrust-observability-token`.
+raw token the collector enforces.
 
 ## AlertEngine SIEM and integrations
 
@@ -127,17 +123,10 @@ worker:
 - deduplicates findings
 - forwards findings to configured SIEM and integration destinations
 
-Disabling hosted observability export does not disable AlertEngine or the
-ClickStack-to-ClickHouse pipeline.
-
 ## Common overlays
 
 - `values-observability-self-hosted.yaml.example`: umbrella collector and
-  Prometheus Operator resources, hosted export off
-
-To export straight to hosted observability without running the umbrella
-collector, leave `global.observability.enabled: false` and keep
-`global.observability.hostedExport.enabled: true`.
+  Prometheus Operator resources
 
 ## What detects a failure, and what only forwards signals
 
@@ -248,15 +237,14 @@ discover.
 
 ## Air-gapped external deployment
 
-Use external mode, disable hosted export, and mirror all images:
+Use external mode, run the Firewall in-cluster, and mirror all images:
 
 ```yaml
 global:
   deploymentMode: "external"
   imageRegistry: "<registry>/neuraltrust"
-  observability:
-    hostedExport:
-      enabled: false
+  firewall:
+    deploy: true
 ```
 
 The umbrella collector remains local. ClickStack continues writing to the

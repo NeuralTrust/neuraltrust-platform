@@ -201,6 +201,20 @@ assert_contains "$out1_ot" 'OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "http://clicksta
   "hybrid opt-in: AgentGateway traces go to local egress (enabled without an endpoint fails startup)"
 assert_contains "$out1_ot" 'OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: "http://clickstack-egress-collector.default.svc.cluster.local:4318/v1/metrics"' \
   "hybrid opt-in: AgentGateway metrics go to local egress (enabled without an endpoint fails startup)"
+# What the egress collector forwards to NeuralTrust: product logs always;
+# traces never; metrics only with consent, and then only the allowlist.
+assert_contains "$out1" 'exporters: \[nop\]'$'\n''        metrics:'$'\n''          receivers: \[otlp\]'$'\n''          processors: \[memory_limiter\]'$'\n''          exporters: \[nop\]' \
+  "hybrid egress: traces and, without consent, metrics stay in the cluster"
+assert_not_contains "$out1" 'filter/support_metrics' \
+  "hybrid egress: no metrics pipeline to NeuralTrust without consent"
+assert_contains "$out1_ot" 'processors: \[memory_limiter, filter/support_metrics, transform/support_metrics, batch\]' \
+  "hybrid opt-in: metrics to NeuralTrust pass the support telemetry allowlist"
+assert_contains "$out1_ot" "not IsMatch\(metric.name, \"\^\(http\[.\]server\[.\]request\[.\]duration\|" \
+  "hybrid opt-in: the metric-name allowlist is rendered"
+assert_contains "$out1_ot" 'SHA256\(resource.attributes\["service.instance.id"\]\)' \
+  "hybrid opt-in: the pod name leaves only as a hash"
+assert_occurrences "$out1_ot" 'exporters: \[otlphttp/saas\]' 2 \
+  "hybrid opt-in: only logs and allowlisted metrics reach NeuralTrust"
 # Brackets escaped — assert_contains uses grep -E ([::] is a char class).
 assert_contains "$out1" 'endpoint: "\[::\]:4317"' \
   "hybrid: egress OTLP gRPC binds dual-stack ([::]) for IPv6-only clusters"

@@ -159,8 +159,7 @@ from the OpenShift file is untouched by either.
 
 External mode runs the product API/app, control and data planes, DataCore,
 AlertEngine, and the ClickStack OTel Collector in the cluster. DataAgent is
-absent, and no config-sync or enrolment Secrets are needed. Set
-`global.observability.hostedExport.enabled: false` for a no-egress deployment.
+absent, and no config-sync or enrolment Secrets are needed.
 
 Full walkthrough, including the bootstrap admin Secret and ClickHouse sizing:
 [README-EXTERNAL.md](./README-EXTERNAL.md).

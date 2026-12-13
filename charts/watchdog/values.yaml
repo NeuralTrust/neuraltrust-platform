@@ -169,8 +169,7 @@ networkPolicy:
 # telemetry.otlp.endpoint overrides the default (a collector you run).
 # telemetry.otlp.headers is accepted only with deploymentMode external or saas;
 # hybrid and dedicated renders fail if it is set, because no static OTLP auth
-# header may ride on the path to NeuralTrust. global.observability.hostedExport
-# does not affect watchdog.
+# header may ride on the path to NeuralTrust.
 # Empty endpoint → OTel SDK no-op providers (graceful no-egress).
 telemetry:
   serviceName: neuraltrust-watchdog
@@ -226,13 +225,15 @@ kindDefaults:
   deployment_health:
     thresholds: {maxRestartsPerInterval: 3, minAvailableRatio: 1.0}
 # Log bridge: tail ERROR/WARN, redact secrets, ship via OTLP / pull / bundle.
-# Auto-enables only when ClickStack OTLP is wired (external / saas collector or
-# hybrid egress); otherwise set logExport.enabled and rbac.logExport.enabled.
+# Auto-enables only in external / saas mode, where OTLP goes to your own
+# in-cluster collector. In hybrid and dedicated mode OTLP reaches NeuralTrust,
+# so pod logs are exported only when you set logExport.enabled (and
+# rbac.logExport.enabled).
 # Defaults sources to the release namespace. Pull transport requires
 # server.authToken.
 logExport:
-  # When true, a ClickStack OTLP path (external / saas / hybrid egress) enables
-  # ERROR/WARN OTLP log export. Set false to keep check-status metrics while
+  # When true, external / saas mode enables ERROR/WARN OTLP log export to the
+  # in-cluster collector. Set false to keep check-status metrics while
   # disabling remote logs.
   autoEnabled: true
   enabled: false

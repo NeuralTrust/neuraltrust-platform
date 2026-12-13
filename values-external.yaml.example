@@ -21,9 +21,6 @@ global:
       name: "onprem-superadmin"
   platform: "kubernetes"
   domain: "platform.example.com"
-  observability:
-    hostedExport:
-      enabled: false
 
 # TrustGuard calls the NeuralTrust-hosted firewall with the key NeuralTrust
 # issues for this install.

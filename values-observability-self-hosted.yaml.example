@@ -7,8 +7,6 @@ global:
   deploymentMode: "external"
   observability:
     enabled: true
-    hostedExport:
-      enabled: false
     sendLogs: false
     sendTraces: true
     collector:

@@ -391,7 +391,7 @@ GPU workers via
 | `values-gateway-api.yaml.example` | any | HTTPRoutes on an existing Gateway instead of Ingress |
 | `values-external.yaml.example` | external | Minimal self-hosted external |
 | `values-managed-datastores.yaml.example` | external | Managed PostgreSQL, Redis, and ClickHouse endpoints |
-| `values-observability-self-hosted.yaml.example` | both | Local-only observability, hosted export off |
+| `values-observability-self-hosted.yaml.example` | both | Local-only observability |
 
 Scenario walkthroughs: [VALUES_SCENARIOS.md](./VALUES_SCENARIOS.md).
 

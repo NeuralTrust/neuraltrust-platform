@@ -11,7 +11,6 @@ blue "==> Scenario 10: watchdog otel-collector target and topology-neutral check
 out10="$TMP/scenario-watchdog-defaults.yaml"
 render_default "$out10" \
   --set global.observability.enabled=true \
-  --set global.observability.hostedExport.enabled=false \
   --set watchdog.enabled=true
 assert_contains "$out10" 'url: http://otel-collector:13133/' \
   "watchdog: otel-collector check targets umbrella Service"
@@ -26,18 +25,21 @@ assert_contains "$out10" 'host: "::"' \
 # Hybrid render must not enable the clickhouse check by default.
 assert_contains "$out10" 'enabled: false'$'\n''        id: clickhouse' \
   "watchdog: clickhouse check stays off in hybrid defaults"
-# hybrid ClickStack egress + hostedExport.enabled=false honoured.
+# hybrid ClickStack egress.
 assert_env_value "$out10" neuraltrust-watchdog watchdog OTEL_EXPORTER_OTLP_ENDPOINT \
   'http://clickstack-egress-collector.default.svc.cluster.local:4318' \
   "watchdog hybrid: OTLP is signal-neutral ClickStack egress :4318"
 assert_env_value "$out10" neuraltrust-watchdog watchdog OPENTELEMETRY_AUTH_TOKEN ABSENT \
   "watchdog hybrid: no hosted OPENTELEMETRY_AUTH_TOKEN"
-assert_not_contains "$out10" 'name: neuraltrust-observability-token' \
-  "hostedExport false: observability token Secret is omitted"
-assert_not_contains "$out10" 'collector\.neuraltrust\.ai' \
-  "hostedExport false: no collector.neuraltrust.ai default on watchdog path"
-assert_contains "$out10" '^ +logExport:$' \
-  "watchdog hybrid with egress: logExport auto-enables on the ClickStack path"
+assert_not_contains "$out10" '^ +logExport:$' \
+  "watchdog hybrid: pod logs are not exported to NeuralTrust without an explicit opt-in"
+out10x="$TMP/scenario-watchdog-hybrid-logexport-optin.yaml"
+render_default "$out10x" \
+  --set watchdog.enabled=true \
+  --set watchdog.logExport.enabled=true \
+  --set watchdog.rbac.logExport.enabled=true
+assert_contains "$out10x" '^ +logExport:$' \
+  "watchdog hybrid: an explicit logExport.enabled still exports"
 
 blue "==> Scenario 10e: watchdog telemetry.otlp.endpoint override wins (external)"
 out10e="$TMP/scenario-watchdog-otlp-override.yaml"

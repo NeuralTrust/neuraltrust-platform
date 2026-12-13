@@ -694,28 +694,15 @@ global:
     enabled: false
     tenantId: ""
     clusterName: ""
-    hostedExport:
-      enabled: true
-      endpoint: "https://collector.neuraltrust.ai"
-      auth:
-        tokenSecretName: "neuraltrust-observability-token"
-        tokenSecretKey: "token"
-        tokenValue: ""
-      tlsCaSecretName: ""
-      sendingQueue:
-        enabled: true
-        storage: file_storage
-        maxSize: 1000
-      retry:
-        initialInterval: 5s
-        maxInterval: 30s
-        maxElapsedTime: 0s
+    # The in-cluster collector (enabled: true) keeps everything in your cluster;
+    # it has no exporter to NeuralTrust.
     sendLogs: false
     sendTraces: true
     # Operational telemetry: AgentGateway's and TrustGuard's own traces and
     # metrics (request rate, errors, latency; no prompt or response payloads).
-    # Off unless you opt in. Hybrid sends it to NeuralTrust through the egress
-    # collector, which lets support see your gateway's health; external keeps
+    # Off unless you opt in. Hybrid sends NeuralTrust only a fixed allowlist of
+    # health metrics through the egress collector, which lets support see your
+    # gateway's health; the traces stay in the cluster. External keeps all of
     # it in your own clickstack-collector. Recommended while a support case is
     # open; toggle any time with `helm upgrade --reuse-values --set
     # global.observability.operationalTelemetry=true|false` (pods roll).

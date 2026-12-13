@@ -9,12 +9,11 @@
 {{- $persist := or .Values.persistence.enabled .Values.overlay.enabled -}}
 {{- $obs := default dict (default dict .Values.global).observability -}}
 {{- $tenantID := default $obs.tenantId .Values.telemetry.tenantId -}}
-{{- /* OTLP resolution (AUT-346): explicit override wins; else ClickStack by
-       deploymentMode (external collector or hybrid egress). There is no
-       collector-less hostedExport path (AUT-975). Signal-neutral :4318 base
-       only. */ -}}
+{{- /* OTLP resolution: explicit override wins; else ClickStack by
+       deploymentMode (external collector or hybrid egress). Signal-neutral
+       :4318 base only. */ -}}
 {{- $otlpEndpoint := .Values.telemetry.otlp.endpoint -}}
-{{- /* AUT-975: a static OTLP auth header is only for the customer's own
+{{- /* A static OTLP auth header is only for the customer's own
        collector in external / saas mode. Hybrid telemetry reaches NeuralTrust
        only through the DataAgent egress collector, whose token comes from the
        DataAgent enrolment, so no static header may ride on that path. */ -}}

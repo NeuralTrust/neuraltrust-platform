@@ -2,15 +2,7 @@
 {{- $name := include "neuraltrust-watchdog.fullname" . -}}
 {{- $sa := include "neuraltrust-watchdog.serviceAccountName" . -}}
 {{- $allowRestart := .Values.rbac.actions.restartDeployment.enabled -}}
-{{- $hybridEgress := and
-  (eq (include "neuraltrust-platform.isHybrid" .) "true")
-  (or
-    (eq (include "neuraltrust-platform.product.enabled" (dict "ctx" . "product" "trustgate")) "true")
-    (eq (include "neuraltrust-platform.product.enabled" (dict "ctx" . "product" "trustguard")) "true")
-  )
--}}
-{{- $clickstackOtlp := or (eq (include "neuraltrust-platform.isExternal" .) "true") $hybridEgress -}}
-{{- $autoLogExport := and .Values.logExport.autoEnabled $clickstackOtlp -}}
+{{- $autoLogExport := and .Values.logExport.autoEnabled (eq (include "neuraltrust-platform.isExternal" .) "true") -}}
 {{- $allowLogExport := or (and .Values.rbac.logExport .Values.rbac.logExport.enabled) $autoLogExport -}}
 {{- if .Values.rbac.watchAllNamespaces }}
 apiVersion: rbac.authorization.k8s.io/v1

@@ -68,7 +68,7 @@ with no header) is the chart default — no overlay is required. See
 
 | File | Purpose |
 |---|---|
-| [`values-observability-self-hosted.yaml.example`](./values-observability-self-hosted.yaml.example) | Umbrella OTel Collector and monitoring resources with hosted export off |
+| [`values-observability-self-hosted.yaml.example`](./values-observability-self-hosted.yaml.example) | Umbrella OTel Collector and monitoring resources |
 
 The umbrella OTel Collector is portable across hybrid and external. The
 ClickStack OTel Collector is a product analytics component and only renders in
@@ -116,9 +116,6 @@ global:
   superadmin:
     existingSecret:
       name: "onprem-superadmin"
-  observability:
-    hostedExport:
-      enabled: false
 
 alertengine:
   enabled: true
@@ -261,14 +258,12 @@ key, and `trustguard.firewall.jwt` is ignored. No firewall gateway, workers,
 namespace and must carry the same `JWT_SECRET` the external firewall verifies
 with; see [SECRETS.md](./SECRETS.md#firewall).
 
-## Scenario: no hosted telemetry egress
+## Scenario: no telemetry egress
 
-Layer `values-observability-self-hosted.yaml.example`. This disables hosted
-export while retaining the umbrella collector and Prometheus Operator resources
-when CRDs are available.
-
-In external mode, the ClickStack collector still writes product telemetry to
-the selected ClickHouse instance; it does not export to the hosted telemetry path.
+Use external mode. The ClickStack collector writes product telemetry to the
+selected ClickHouse instance, and neither it nor the umbrella collector exports
+to NeuralTrust. Layer `values-observability-self-hosted.yaml.example` to add the
+umbrella collector and Prometheus Operator resources when CRDs are available.
 
 ## Scenario: TrustGate secret stores
 
