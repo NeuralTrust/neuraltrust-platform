@@ -17,6 +17,18 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
   roll. Takes effect with a DataBridge image that includes the exporter; older
   images ignore the new keys.
 
+## [v4.11.1] — 2026-12-13
+
+### Fixed
+
+- **The hybrid egress Service name can be overridden with the documented key.**
+  `values.yaml` documented `global.clickstack.egress.nameOverride`, but the chart
+  only read `fullnameOverride`, so setting the documented key changed nothing.
+  `values.yaml` now documents `fullnameOverride`, and `nameOverride` is read as
+  a fallback, so a value already set takes effect on upgrade: the Service, its
+  `-config` ConfigMap and every OTLP endpoint and `NO_PROXY` entry that points
+  at it are renamed. With neither key set, nothing changes.
+
 ## [v4.11.0] — 2026-12-13
 
 ### Added

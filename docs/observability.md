@@ -42,7 +42,9 @@ The sidecar's destination is `https://telemetry.<domain>` where `<domain>` is
 `global.controlPlane.domain` when set, otherwise the NeuralTrust host for
 `global.saasRegion` (`telemetry.neuraltrust.ai` / `telemetry.us.neuraltrust.ai`).
 Override a single install with `global.clickstack.egress.endpoint` or
-`global.controlPlane.telemetryUrl`.
+`global.controlPlane.telemetryUrl`. To rename the local Service, set
+`global.clickstack.egress.fullnameOverride` (`nameOverride` is read as a
+fallback); the products' and watchdog's OTLP endpoints and `NO_PROXY` follow it.
 
 Watchdog follows the same topology with a **signal-neutral** `:4318` base
 (products use a `/v1/logs` URL because their SDK uses `WithEndpointURL`). In
