@@ -3,7 +3,7 @@
 source "$(dirname "$0")/lib.sh"
 suite_full || exit 0
 
-blue "==> Scenario 55: DataBridge metrics follow global.observability.operationalTelemetry"
+blue "==> Scenario 56: DataBridge metrics follow global.observability.operationalTelemetry"
 
 # DataBridge renders only in saas mode. Its own metrics are operational
 # telemetry: off unless the operator opts in, and then sent where the other
