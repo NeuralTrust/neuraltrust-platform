@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.11.0] — 2026-12-13
+
 ### Added
 
 - **`trustguard.config.trustgateMcpHosts`** tells TrustGuard the hosts TrustGate
