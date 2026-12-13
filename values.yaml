@@ -956,7 +956,7 @@ control-plane-api:
         replicas: 2
         image:
           repository: "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/control-plane-api"
-          tag: "v1.32.0"
+          tag: "v1.33.0"
           pullPolicy: IfNotPresent
         config:
           controlPlaneApiUrl: ""
@@ -1016,7 +1016,7 @@ control-plane-app:
         replicas: 2
         image:
           repository: "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/app"
-          tag: "v3.13.0"
+          tag: "v3.15.5"
           pullPolicy: IfNotPresent
         config:
           nodeEnv: production
@@ -1093,7 +1093,7 @@ control-plane-app:
 # stays agentgateway for now; K8s names stay agentgateway-*.
 agentgateway:
   image:
-    tag: "v1.4.0"
+    tag: "v1.6.0"
   # Empty host/port/sslMode/username/tls inherit from global.postgresql /
   # global.redis, then fall back to the in-cluster Services. Set them here only
   # to point this one service somewhere else.
@@ -1142,7 +1142,7 @@ trustguard:
 # agentgateway.dataagent / trustguard.dataagent.
 dataagent:
   image:
-    tag: "v0.9.4"
+    tag: "v0.10.0"
   databridge:
     # Empty derives from global.saasRegion (databridge.<saas domain>:443).
     addr: ""
@@ -1155,7 +1155,7 @@ dataagent:
 # `global.postgresql` block.
 datacore:
   image:
-    tag: "v0.46.1"
+    tag: "v0.48.0"
   database:
     # Empty inherits global.postgresql, then control-plane-postgresql:5432.
     # name/user stay per-service: external gives each service its own role+DB.
@@ -1354,7 +1354,7 @@ data-plane-api:
               resources: {}
         image:
           repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/data-plane-api
-          tag: v1.63.1
+          tag: v1.64.0
           pullPolicy: IfNotPresent
         accessMode: ReadWriteOnce
         storage: 10Gi
@@ -1467,7 +1467,7 @@ firewall:
       replicas: 2
       image:
         repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu
-        tag: "v2.60.2"
+        tag: "v2.60.3"
         pullPolicy: IfNotPresent
       resources:
         requests:
@@ -1497,7 +1497,7 @@ firewall:
       image:
         repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu
         # Keep in lockstep with gateway.image.tag.
-        tag: "v2.60.2"
+        tag: "v2.60.3"
         pullPolicy: IfNotPresent
       replicas: 1
       resources:

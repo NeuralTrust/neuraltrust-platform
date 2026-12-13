@@ -4,25 +4,25 @@ dependencies:
   version: 1.0.8
 - name: data-plane-api
   repository: file://./charts/data-plane-api
-  version: 1.7.29
+  version: 1.7.30
 - name: control-plane-api
   repository: file://./charts/control-plane-api
-  version: 0.1.27
+  version: 0.1.28
 - name: control-plane-app
   repository: file://./charts/control-plane-app
-  version: 0.1.88
+  version: 0.1.89
 - name: agentgateway
   repository: file://./charts/agentgateway
-  version: 0.1.102
+  version: 0.1.103
 - name: trustguard
   repository: file://./charts/trustguard
   version: 0.1.85
 - name: dataagent
   repository: file://./charts/dataagent
-  version: 0.1.26
+  version: 0.1.27
 - name: datacore
   repository: file://./charts/datacore
-  version: 0.1.44
+  version: 0.1.45
 - name: databridge
   repository: file://./charts/databridge
   version: 0.1.6
@@ -37,9 +37,9 @@ dependencies:
   version: 0.1.27
 - name: firewall
   repository: file://./charts/firewall
-  version: 2.2.10
+  version: 2.2.11
 - name: watchdog
   repository: file://./charts/watchdog
   version: 0.3.39
-digest: sha256:8b636c0ba25a51e88f41bc9df1212ed0afbbb5599493362a618f947e03c80253
-generated: "2026-12-09T17:28:34.870576+01:00"
+digest: sha256:09761561624be4f364eabf1d3bec8cee16630f1dbd779a3b799521255b400c9d
+generated: "2026-12-13T18:03:11.663094+01:00"
