@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Render scenario 55. Run through scripts/test-helm-render.sh.
+# Render scenario 58. Run through scripts/test-helm-render.sh.
 
 source "$(dirname "$0")/lib.sh"
 suite_full || exit 0
 
 # ---------------------------------------------------------------------------
-# 55. TrustGuard knows the hosts TrustGate serves MCP on.
+# 58. TrustGuard knows the hosts TrustGate serves MCP on.
 #
 # TrustGuard places an agent hook's MCP call through TrustGate on its server
 # only when TRUSTGUARD_V2_TRUSTGATE_MCP_HOSTS names TrustGate's MCP domains.
@@ -13,7 +13,7 @@ suite_full || exit 0
 # reads TrustGate's own MCP_BASE_DOMAIN, so an overridden
 # agentgateway.config.mcpBaseDomain is followed too. Without TrustGate nothing
 # is guessed.
-blue "==> Scenario 55: TrustGuard knows the hosts TrustGate serves MCP on"
+blue "==> Scenario 58: TrustGuard knows the hosts TrustGate serves MCP on"
 
 # mcp_hosts_seen <rendered> <deployment> <container>: the setting as the
 # container gets it, and from where: "env <value>", "configMapKeyRef:<map>/<key>
@@ -63,59 +63,59 @@ expect_mcp_hosts() {
 
 from_trustgate="configMapKeyRef:agentgateway-env-vars/MCP_BASE_DOMAIN"
 
-out55="$TMP/scenario-55-default.yaml"
-render_default "$out55" --set global.deploymentMode=external --set global.domain=example.com
-expect_mcp_hosts "$out55" trustguard-data-plane data-plane "$from_trustgate mcp.example.com" \
+out58="$TMP/scenario-58-default.yaml"
+render_default "$out58" --set global.deploymentMode=external --set global.domain=example.com
+expect_mcp_hosts "$out58" trustguard-data-plane data-plane "$from_trustgate mcp.example.com" \
   "external: the data plane reads TrustGate's MCP_BASE_DOMAIN"
-expect_mcp_hosts "$out55" trustguard-control-plane control-plane "$from_trustgate mcp.example.com" \
+expect_mcp_hosts "$out58" trustguard-control-plane control-plane "$from_trustgate mcp.example.com" \
   "external: the control plane reads TrustGate's MCP_BASE_DOMAIN"
 
-out55gw="$TMP/scenario-55-trustgate-domain.yaml"
-render_default "$out55gw" --set global.deploymentMode=external --set global.domain=example.com \
+out58gw="$TMP/scenario-58-trustgate-domain.yaml"
+render_default "$out58gw" --set global.deploymentMode=external --set global.domain=example.com \
   --set agentgateway.config.mcpBaseDomain=mcp.corp.example
-expect_mcp_hosts "$out55gw" trustguard-data-plane data-plane "$from_trustgate mcp.corp.example" \
+expect_mcp_hosts "$out58gw" trustguard-data-plane data-plane "$from_trustgate mcp.corp.example" \
   "an overridden agentgateway.config.mcpBaseDomain is followed"
 
-out55hy="$TMP/scenario-55-hybrid.yaml"
-render_default "$out55hy" --set global.deploymentMode=hybrid --set global.domain=example.com
-expect_mcp_hosts "$out55hy" trustguard-data-plane data-plane "$from_trustgate mcp.example.com" \
+out58hy="$TMP/scenario-58-hybrid.yaml"
+render_default "$out58hy" --set global.deploymentMode=hybrid --set global.domain=example.com
+expect_mcp_hosts "$out58hy" trustguard-data-plane data-plane "$from_trustgate mcp.example.com" \
   "hybrid with TrustGate: the data plane reads TrustGate's MCP_BASE_DOMAIN"
 
-out55ov="$TMP/scenario-55-override.yaml"
-render_default "$out55ov" --set global.deploymentMode=external --set global.domain=example.com \
+out58ov="$TMP/scenario-58-override.yaml"
+render_default "$out58ov" --set global.deploymentMode=external --set global.domain=example.com \
   --set 'trustguard.config.trustgateMcpHosts= mcp.corp.example '
-expect_mcp_hosts "$out55ov" trustguard-data-plane data-plane "envFrom:trustguard-env-vars mcp.corp.example" \
+expect_mcp_hosts "$out58ov" trustguard-data-plane data-plane "envFrom:trustguard-env-vars mcp.corp.example" \
   "an explicit host wins on the data plane"
-expect_mcp_hosts "$out55ov" trustguard-control-plane control-plane "envFrom:trustguard-env-vars mcp.corp.example" \
+expect_mcp_hosts "$out58ov" trustguard-control-plane control-plane "envFrom:trustguard-env-vars mcp.corp.example" \
   "an explicit host wins on the control plane"
 
-out55ls="$TMP/scenario-55-list.yaml"
-render_default "$out55ls" --set global.deploymentMode=external --set global.domain=example.com \
+out58ls="$TMP/scenario-58-list.yaml"
+render_default "$out58ls" --set global.deploymentMode=external --set global.domain=example.com \
   --set 'trustguard.config.trustgateMcpHosts={mcp.corp.example,mcp.eu.corp.example}'
-expect_mcp_hosts "$out55ls" trustguard-data-plane data-plane \
+expect_mcp_hosts "$out58ls" trustguard-data-plane data-plane \
   "envFrom:trustguard-env-vars mcp.corp.example,mcp.eu.corp.example" "a list of hosts is rendered comma-separated"
 
-out55ex="$TMP/scenario-55-extra-env.yaml"
-render_default "$out55ex" --set global.deploymentMode=external --set global.domain=example.com \
+out58ex="$TMP/scenario-58-extra-env.yaml"
+render_default "$out58ex" --set global.deploymentMode=external --set global.domain=example.com \
   --set 'trustguard.dataPlane.extraEnv[0].name=TRUSTGUARD_V2_TRUSTGATE_MCP_HOSTS' \
   --set 'trustguard.dataPlane.extraEnv[0].value=mcp.ops.example'
-expect_mcp_hosts "$out55ex" trustguard-data-plane data-plane "env mcp.ops.example" \
+expect_mcp_hosts "$out58ex" trustguard-data-plane data-plane "env mcp.ops.example" \
   "an extraEnv entry is kept and not duplicated"
 
-out55off="$TMP/scenario-55-no-trustgate.yaml"
-render_default "$out55off" --set global.deploymentMode=external --set global.domain=example.com \
+out58off="$TMP/scenario-58-no-trustgate.yaml"
+render_default "$out58off" --set global.deploymentMode=external --set global.domain=example.com \
   --set global.products.trustgate=false
-expect_mcp_hosts "$out55off" trustguard-data-plane data-plane "unset" \
+expect_mcp_hosts "$out58off" trustguard-data-plane data-plane "unset" \
   "external without TrustGate: no host is guessed"
 
-out55hyoff="$TMP/scenario-55-hybrid-no-trustgate.yaml"
-render_default "$out55hyoff" --set global.deploymentMode=hybrid --set global.domain=example.com \
+out58hyoff="$TMP/scenario-58-hybrid-no-trustgate.yaml"
+render_default "$out58hyoff" --set global.deploymentMode=hybrid --set global.domain=example.com \
   --set global.products.trustgate=false
-expect_mcp_hosts "$out55hyoff" trustguard-data-plane data-plane "unset" \
+expect_mcp_hosts "$out58hyoff" trustguard-data-plane data-plane "unset" \
   "hybrid without TrustGate: no host is guessed"
 
-out55hyov="$TMP/scenario-55-hybrid-no-trustgate-override.yaml"
-render_default "$out55hyov" --set global.deploymentMode=hybrid --set global.domain=example.com \
+out58hyov="$TMP/scenario-58-hybrid-no-trustgate-override.yaml"
+render_default "$out58hyov" --set global.deploymentMode=hybrid --set global.domain=example.com \
   --set global.products.trustgate=false --set trustguard.config.trustgateMcpHosts=mcp.corp.example
-expect_mcp_hosts "$out55hyov" trustguard-data-plane data-plane "envFrom:trustguard-env-vars mcp.corp.example" \
+expect_mcp_hosts "$out58hyov" trustguard-data-plane data-plane "envFrom:trustguard-env-vars mcp.corp.example" \
   "hybrid without TrustGate: an explicit host is still rendered"
