@@ -1939,7 +1939,7 @@ values path. Called from validate-values.yaml over every map the chart reads.
   (list "global.postgresql" (default dict $global.postgresql))
   (list "global.redis" (default dict $global.redis))
   (list "global.observability.collector" (default dict (default dict $global.observability).collector)) -}}
-{{- range $sub := list "agentgateway" "trustguard" "alertengine" "datacore" "dataagent" "databridge" "firewall" "clickhouse" "clickstack-ingest-gateway" "clickstack-otel-collector" "control-plane-api" "control-plane-app" "data-plane-api" "watchdog" -}}
+{{- range $sub := list "agentgateway" "trustguard" "alertengine" "datacore" "dataagent" "databridge" "firewall" "clickhouse" "clickstack-ingest-gateway" "clickstack-otel-collector" "control-plane-api" "control-plane-app" "data-plane-api" "watchdog" "trustlens" -}}
 {{- $maps = append $maps (list $sub (default dict (index $ctx.Values $sub))) -}}
 {{- end -}}
 {{- range $root := list "agentgateway" "trustguard" -}}

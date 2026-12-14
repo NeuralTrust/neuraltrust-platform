@@ -1,0 +1,134 @@
+{{- if and (eq (include "trustlens.enabled" .) "true") .Values.files.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.files.name }}
+  labels:
+    {{- include "trustlens.labels" . | nindent 4 }}
+    app.kubernetes.io/component: files
+spec:
+  replicas: {{ .Values.files.replicas }}
+  selector:
+    matchLabels:
+      {{- include "trustlens.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: files
+  template:
+    metadata:
+      labels:
+        {{- include "trustlens.labels" . | nindent 8 }}
+        app.kubernetes.io/component: files
+        {{- with include "neuraltrust-platform.podLabels" (dict "ctx" . "local" .Values.podLabels) }}
+        {{- . | nindent 8 }}
+        {{- end }}
+      annotations:
+        checksum/env: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- if eq (include "neuraltrust-platform.v2.hybridRedis.chartManagedSecret" .) "true" }}
+        checksum/redis-secrets: {{ include "neuraltrust-platform.v2.hybridRedis.secretChecksum" . | sha256sum }}
+        {{- end }}
+        {{- with include "neuraltrust-platform.podAnnotations" (dict "ctx" . "local" .Values.podAnnotations "managed" (list "checksum/env" "checksum/redis-secrets")) }}
+        {{- . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "trustlens.serviceAccountName" . }}
+      {{- include "trustlens.imagePullSecrets" . | nindent 6 }}
+      {{- include "trustlens.podSecurityContext" . | nindent 6 }}
+      terminationGracePeriodSeconds: {{ .Values.files.terminationGracePeriodSeconds }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: config-lkg
+          emptyDir: {}
+        {{- if eq .Values.blobStore.driver "filesystem" }}
+        - name: blobs
+          persistentVolumeClaim:
+            claimName: {{ include "trustlens.blobClaim" . | quote }}
+        {{- end }}
+        {{- include "neuraltrust-platform.customCaCert.volume" . | nindent 8 }}
+        {{- include "neuraltrust-platform.redis.caVolume" . | nindent 8 }}
+      containers:
+        - name: files
+          image: {{ include "trustlens.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: {{ toJson .Values.files.args }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "trustlens.envConfigMap" . }}
+            - secretRef:
+                name: {{ include "neuraltrust-platform.v2.hybridRedis.secretName" . | quote }}
+          env:
+            {{- include "trustlens.secretEnv" . | nindent 12 }}
+            - name: GOMEMLIMIT
+              value: {{ .Values.files.goMemLimit | quote }}
+            {{- if and (eq .Values.blobStore.driver "s3") .Values.blobStore.s3.awsSecretName }}
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.blobStore.s3.awsSecretName | quote }}
+                  key: AWS_ACCESS_KEY_ID
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.blobStore.s3.awsSecretName | quote }}
+                  key: AWS_SECRET_ACCESS_KEY
+            {{- end }}
+            {{- include "neuraltrust-platform.hybridRedisTlsEnv" . | nindent 12 }}
+            {{- include "neuraltrust-platform.redis.cloudEnv" (dict "ctx" . "skip" .Values.files.extraEnv) | nindent 12 }}
+            {{- include "neuraltrust-platform.proxy-env" (dict "ctx" . "skip" .Values.files.extraEnv) | nindent 12 }}
+            {{- include "neuraltrust-platform.customCaCert.env" (dict "runtime" "go" "ctx" . "skip" .Values.files.extraEnv) | nindent 12 }}
+            {{- with .Values.files.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.files.port }}
+          {{- include "trustlens.containerSecurityContext" . | nindent 10 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: config-lkg
+              mountPath: /var/lib/trustlens/config
+            {{- if eq .Values.blobStore.driver "filesystem" }}
+            - name: blobs
+              mountPath: {{ .Values.blobStore.filesystem.mountPath | quote }}
+            {{- end }}
+            {{- include "neuraltrust-platform.customCaCert.volumeMount" . | nindent 12 }}
+            {{- include "neuraltrust-platform.redis.caVolumeMount" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.files.resources | nindent 12 }}
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 20
+            failureThreshold: 6
+{{- if and (eq .Values.blobStore.driver "filesystem") (not .Values.blobStore.filesystem.existingClaim) }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "trustlens.blobClaim" . }}
+  labels:
+    {{- include "trustlens.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: ["ReadWriteMany"]
+  {{- with .Values.blobStore.filesystem.storageClassName }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.blobStore.filesystem.size | quote }}
+{{- end }}
+{{- end }}

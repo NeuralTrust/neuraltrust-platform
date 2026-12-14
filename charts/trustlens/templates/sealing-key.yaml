@@ -1,0 +1,41 @@
+{{- if eq (include "trustlens.enabled" .) "true" }}
+{{- /* Created empty and never templated with data, so an upgrade does not
+       wipe the key the Data Plane wrote. Kept on uninstall: a new key waits
+       for approval in the console. */}}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ include "trustlens.sealingKeySecret" . }}
+  labels:
+    {{- include "trustlens.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+type: Opaque
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ printf "%s-sealing-key" (include "trustlens.fullname" .) }}
+  labels:
+    {{- include "trustlens.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: [{{ include "trustlens.sealingKeySecret" . | quote }}]
+    verbs: ["get", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ printf "%s-sealing-key" (include "trustlens.fullname" .) }}
+  labels:
+    {{- include "trustlens.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ printf "%s-sealing-key" (include "trustlens.fullname" .) }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "trustlens.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}

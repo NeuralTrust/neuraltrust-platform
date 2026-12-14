@@ -1,0 +1,47 @@
+{{- if eq (include "trustlens.enabled" .) "true" }}
+{{- include "trustlens.validate" . }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "trustlens.envConfigMap" . }}
+  labels:
+    {{- include "trustlens.labels" . | nindent 4 }}
+data:
+  ENVIRONMENT: "production"
+  CONFIG_SYNC_DATA_PLANE_ENABLED: "true"
+  CONFIG_SYNC_ENDPOINT: {{ .Values.configSync.endpoint | quote }}
+  {{- with .Values.configSync.serverName }}
+  CONFIG_SYNC_TLS_SERVER_NAME: {{ . | quote }}
+  {{- end }}
+  CONFIG_SYNC_LKG_PATH: "/var/lib/trustlens/config/lkg"
+  DP_SEALING_KEY_SECRET: {{ include "trustlens.sealingKeySecret" . | quote }}
+  REDIS_KEY_SCOPE: {{ .Values.redis.keyScope | quote }}
+  {{- with include "neuraltrust-platform.redis.tls" (dict "ctx" . "tls" .Values.redis.tls) }}
+  REDIS_TLS_ENABLED: {{ . | quote }}
+  {{- end }}
+  DATA_PLANE_COLLECTOR_ADDR: {{ printf ":%v" .Values.worker.collector.port | quote }}
+  DATA_PLANE_COLLECTOR_TLS_CERT_FILE: "/etc/trustlens/collector-tls/tls.crt"
+  DATA_PLANE_COLLECTOR_TLS_KEY_FILE: "/etc/trustlens/collector-tls/tls.key"
+  {{- if .Values.files.enabled }}
+  HTTP_ADDR: {{ printf ":%v" .Values.files.port | quote }}
+  MODELSCAN_QUOTA_GLOBAL_BYTES: {{ .Values.files.quota.globalBytes | quote }}
+  MODELSCAN_QUOTA_TEAM_BYTES: {{ .Values.files.quota.teamBytes | quote }}
+  MODELSCAN_BLOBSTORE_DRIVER: {{ .Values.blobStore.driver | quote }}
+  {{- if eq .Values.blobStore.driver "s3" }}
+  MODELSCAN_BLOBSTORE_BUCKET: {{ .Values.blobStore.s3.bucket | quote }}
+  MODELSCAN_BLOBSTORE_AUTH: {{ .Values.blobStore.s3.auth | quote }}
+  MODELSCAN_BLOBSTORE_PATH_STYLE: {{ .Values.blobStore.s3.pathStyle | toString | quote }}
+  {{- with .Values.blobStore.s3.endpoint }}
+  MODELSCAN_BLOBSTORE_ENDPOINT: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.blobStore.s3.region }}
+  MODELSCAN_BLOBSTORE_REGION: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.blobStore.s3.prefix }}
+  MODELSCAN_BLOBSTORE_PREFIX: {{ . | quote }}
+  {{- end }}
+  {{- else }}
+  MODELSCAN_BLOBSTORE_ROOT: {{ .Values.blobStore.filesystem.mountPath | quote }}
+  {{- end }}
+  {{- end }}
+{{- end }}
