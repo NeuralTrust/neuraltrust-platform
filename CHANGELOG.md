@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.12.1] — 2026-12-14
+
 ### Changed
 
 - **Hybrid sends NeuralTrust only allowlisted health metrics, and no traces.**
