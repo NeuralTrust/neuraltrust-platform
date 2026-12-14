@@ -152,14 +152,16 @@ by product id, which for TrustGate is **not** the same as its values block:
 `global.products.trustgate` selects it, `agentgateway:` configures it. Older
 consoles emit `global.products.agentgateway: true` in the generated
 `values.yaml`; rename that key to `trustgate` or the render fails with
-`global.products supports only trustgate, trustguard, and dataPlane`.
+`global.products supports only trustgate, trustguard, dataPlane, and trustlens`.
 
 For a subset, drop the flags you do not need and use the matching slice —
 [`values-trustgate.yaml.example`](./values-trustgate.yaml.example),
 [`values-trustguard.yaml.example`](./values-trustguard.yaml.example), or
 [`values-red-teaming.yaml.example`](./values-red-teaming.yaml.example)
 (`dataPlane: true`, the opt-in data-plane API for TrustTest red teaming; on its
-own it needs no DataAgent or config-sync).
+own it needs no DataAgent or config-sync), or
+[`values-trustlens.yaml.example`](./values-trustlens.yaml.example)
+(`trustlens: true`, the TrustLens Data Plane).
 
 ### 5. Install
 
@@ -229,6 +231,13 @@ Hybrid keeps the control plane hosted and runs the data path in your cluster:
 - data-plane API, PostgreSQL-backed by default — no ClickHouse in hybrid
 - in-cluster PostgreSQL and Redis by default
 - one DataAgent per enabled product (TrustGate / TrustGuard)
+- TrustLens Data Plane, opt-in with `global.products.trustlens` (values key
+  `trustlens:`): the inventory sync worker and the model scan files plane,
+  which downloads the model files TrustScan scans into your BlobStore. It
+  opens integration credentials with its own sealing key, kept in a Secret in
+  your namespace. The first key is trusted on first use; any later one waits
+  for approval in the console. It never receives the control plane's
+  encryption keyset, and no model file leaves your cluster.
 
 **Config-sync** is on by default (mode-derived, `enabled: null` in subcharts).
 Overlays set `existingSecret.name` only — do not restate `enabled: true`. Set
@@ -386,6 +395,7 @@ GPU workers via
 | `values-trustgate.yaml.example` | hybrid | TrustGate-only slice |
 | `values-trustguard.yaml.example` | hybrid | TrustGuard slice (hosted Firewall) |
 | `values-red-teaming.yaml.example` | any | Opt-in data-plane API (TrustTest red teaming) |
+| `values-trustlens.yaml.example` | hybrid | TrustLens Data Plane slice |
 | `values-dataplane-gpu.yaml.example` | hybrid | GPU Firewall workers |
 | `values-openshift.yaml` | hybrid | OpenShift Routes |
 | `values-gateway-api.yaml.example` | any | HTTPRoutes on an existing Gateway instead of Ingress |

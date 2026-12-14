@@ -1,0 +1,41 @@
+# TrustLens Data Plane slice (hybrid). Layer on values-required.yaml and drop
+# the product flags you do not run. Create the Secrets first:
+#
+#   kubectl -n neuraltrust create secret generic trustlens-config-sync \
+#     --from-literal=CONFIG_SYNC_TOKEN=<token from the console> \
+#     --from-literal=CONFIG_SYNC_LKG_KEY=$(openssl rand -base64 32)
+#   kubectl -n neuraltrust create secret generic trustlens-sensitive-pg \
+#     --from-literal=SENSIBLE_PG_DSN=<DSN of the Postgres TrustGate writes to>
+#   kubectl -n neuraltrust create secret generic trustlens-operational-pg \
+#     --from-literal=DATA_PLANE_PG_DSN=<DSN of an empty database>
+#   kubectl -n neuraltrust create secret tls trustlens-collector-tls \
+#     --cert=tls.crt --key=tls.key
+#
+# The first start generates the Data Plane's sealing key and registers it: the
+# first key is trusted on first use. Check that the key id it logs matches the
+# one NeuralTrust shows. A later key (a lost Secret, a new instance) carries no
+# integration credentials until a console user approves it.
+global:
+  products:
+    trustlens: true
+trustlens:
+  configSync:
+    endpoint: https://trustlens-configsync.neuraltrust.ai
+    existingSecret:
+      name: trustlens-config-sync
+  sensitivePostgres:
+    existingSecret:
+      name: trustlens-sensitive-pg
+  operationalPostgres:
+    existingSecret:
+      name: trustlens-operational-pg
+  worker:
+    collector:
+      tlsSecretName: trustlens-collector-tls
+  # Model files wait here until TrustScan closes them. An S3-compatible bucket
+  # suits most clusters; filesystem needs a ReadWriteMany storage class.
+  blobStore:
+    driver: s3
+    s3:
+      bucket: neuraltrust-trustlens-models
+      region: eu-west-1
