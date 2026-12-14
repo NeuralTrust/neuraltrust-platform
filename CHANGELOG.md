@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.12.0] — 2026-12-14
+
 ### Added
 
 - **DataBridge metrics with operational telemetry (saas).** With
