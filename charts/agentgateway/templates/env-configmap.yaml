@@ -121,6 +121,12 @@ data:
   OTEL_EXPORTER_OTLP_INSECURE: "true"
   {{- if eq (include "neuraltrust-platform.operationalTelemetry.enabled" .) "true" }}
   {{- include "agentgateway.opsTelemetryEnv" (include "neuraltrust-platform.clickstack.externalOtlpHTTPBaseEndpoint" .) | nindent 2 }}
+  {{- else if eq (include "neuraltrust-platform.supportTelemetry.forwarder" .) "true" }}
+  {{- /* Support telemetry reads the gateway's RED metrics from the in-release
+         ClickHouse, so only the metrics are turned on, into the same
+         collector; traces stay off. */}}
+  OPS_METRICS_ENABLED: "true"
+  OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: {{ printf "%s/v1/metrics" (include "neuraltrust-platform.clickstack.externalOtlpHTTPBaseEndpoint" .) | quote }}
   {{- end }}
   {{- else if eq (include "neuraltrust-platform.isDedicated" .) "true" }}
   # Dedicated: OTLP straight to the cluster's collector (global.clickstack.endpoint).

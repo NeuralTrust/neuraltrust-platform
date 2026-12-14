@@ -707,6 +707,31 @@ global:
     # open; toggle any time with `helm upgrade --reuse-values --set
     # global.observability.operationalTelemetry=true|false` (pods roll).
     operationalTelemetry: false
+    # Support telemetry: a fixed allowlist of health metrics (request rate,
+    # errors, latency and uptime of TrustGate and TrustGuard; no payloads, no
+    # tenant or user identifiers) sent to NeuralTrust so support can see your
+    # install's health. Off unless you opt in.
+    #   external / saas: the watchdog sends them, so watchdog.enabled must be
+    #     true. It authenticates with an enrolment token NeuralTrust issues for
+    #     your organization and reaches the hosts of `region` only (outbound TCP
+    #     443): databridge.neuraltrust.ai and telemetry.neuraltrust.ai, or their
+    #     .us. hosts. TrustGate's own metrics are turned on in-cluster so the
+    #     watchdog can read them.
+    #   hybrid: same as operationalTelemetry: true (the egress collector sends
+    #     the allowlist with the DataAgent enrolment); region and enrolment are
+    #     not used.
+    #   dedicated: no effect.
+    supportTelemetry:
+      enabled: false
+      # eu or us: where the metrics go. Required when enabled in external/saas.
+      region: ""
+      enrolment:
+        # Preferred: a Secret you create in the release namespace holding the
+        # enrolment token under secretKey. Or set token to have the chart
+        # create the Secret (neuraltrust-watchdog-support-telemetry).
+        existingSecret: ""
+        secretKey: ENROLMENT_TOKEN
+        token: ""
     collector:
       fullnameOverride: "otel-collector"
       # Explicit OTLP destination for control-plane-app, control-plane-api,

@@ -98,6 +98,54 @@ What renders when it is on:
   the signal path). External TrustGuard already exports these to the in-release
   collector, independently of this key.
 
+## Support telemetry (opt-in)
+
+`global.observability.supportTelemetry` (default off) sends NeuralTrust a fixed
+allowlist of health metrics: request rate, errors, latency and uptime of
+TrustGate and TrustGuard, plus `watchdog.up`. No payloads, and no tenant, user
+or pod identifiers; the pod name leaves only as a SHA-256 hash.
+
+| Mode | Who sends it | Needs |
+|---|---|---|
+| external, saas | the watchdog, reading the in-release ClickHouse | `watchdog.enabled`, `region` (`eu` or `us`), an enrolment token from NeuralTrust, outbound TCP 443 |
+| hybrid | `clickstack-egress-collector`, with the DataAgent enrolment | nothing more: the key is the same consent as `operationalTelemetry` |
+| dedicated | nothing | — |
+
+```yaml
+global:
+  observability:
+    supportTelemetry:
+      enabled: true
+      region: eu                       # or us
+      enrolment:
+        existingSecret: neuraltrust-support-telemetry   # key ENROLMENT_TOKEN
+watchdog:
+  enabled: true
+```
+
+What renders in external and saas when it is on:
+
+- **Watchdog** gets a `supportTelemetry` block in its config and an
+  `ENROLMENT_TOKEN` variable from the Secret. It exchanges the token at
+  `databridge.neuraltrust.ai:443` for a short-lived access token and sends the
+  metrics to `https://telemetry.neuraltrust.ai/v1/metrics` (the `.us.` hosts for
+  `region: us`). It derives those hosts from the region alone, never from
+  `global.domain`, which in saas mode is your own control plane. It honours
+  `global.proxy`, and trusts `global.customCaCert` in addition to the system
+  roots.
+- **AgentGateway** sets `OPS_METRICS_ENABLED` and
+  `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` to the in-release collector, so its
+  metrics land in ClickHouse; its traces stay off unless `operationalTelemetry`
+  is also on. Its pods roll once when the key changes.
+- **NetworkPolicy** (when `watchdog.networkPolicy.enabled`): an egress rule for
+  TCP 443. A NetworkPolicy cannot name hosts; narrow it with your CNI's FQDN
+  policy, or route through `global.proxy` and allow the proxy in
+  `watchdog.networkPolicy.egress.extraEgress`.
+
+With the token in values instead (`enrolment.token`), the chart creates the
+Secret `neuraltrust-watchdog-support-telemetry`. Turning the key off stops the
+sending at the next watchdog restart, which the config change triggers.
+
 ## ClickStack OTel Collector
 
 The ClickStack collector is an external-mode component, not a replacement

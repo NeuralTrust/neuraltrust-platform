@@ -21,9 +21,8 @@ image:
 # unsupported and replicas stays 1. A second replica would duplicate
 # healing actions/notifications, tail every pod twice, and double per-check
 # metric series. Scale vertically (resources below) and by scoping logExport
-# sources / the enabled check set. Active/passive HA via k8s Lease leader
-# election is an optional, deferrable follow-up — not load-based
-# scaling — so replicas > 1 is unsafe until that lands.
+# sources / the enabled check set. There is no leader election, by design:
+# replicas > 1 is unsafe.
 replicas: 1
 resources:
   requests:

@@ -229,6 +229,13 @@ spec:
                   optional: true
             {{- end }}
             {{- end }}
+            {{- if eq (include "neuraltrust-platform.supportTelemetry.forwarder" .) "true" }}
+            - name: ENROLMENT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "neuraltrust-platform.supportTelemetry.enrolmentSecretName" . | quote }}
+                  key: {{ include "neuraltrust-platform.supportTelemetry.enrolmentSecretKey" . | quote }}
+            {{- end }}
             {{- include "neuraltrust-watchdog.proxyEnv" . | nindent 12 }}
             {{- include "neuraltrust-platform.customCaCert.env" (dict "runtime" "go" "ctx" .) | nindent 12 }}
           livenessProbe:
