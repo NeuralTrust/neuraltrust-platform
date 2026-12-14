@@ -58,27 +58,88 @@ The render fails with the values path when a map sets a key the chart owns:
 - **Annotations:** `checksum/*`, which the chart uses to roll pods when their
   configuration changes.
 
-## Jobs and sidecars
+## Service mesh (Istio)
 
-Jobs run to completion. A sidecar that never exits keeps a Job pod running, so
-the Job never succeeds and the next `helm upgrade` can wait on it. Set the
-injection opt-out for Jobs only:
+The chart runs inside an Istio mesh with **native sidecars** and STRICT mutual
+TLS. Validated with Istio 1.32 on Kubernetes 1.34, with and without the Istio
+CNI plugin, for an external install that runs TrustGuard, the control plane,
+the data plane, DataCore, AlertEngine and the in-cluster PostgreSQL, Redis and
+ClickHouse.
+
+### Use native sidecars
+
+Native sidecars need Kubernetes 1.29 or later. The proxy starts before the
+pod's init containers and stops when a Job's main container finishes. Several
+pods do real work in init containers before they start: `control-plane-app`
+applies its database migrations, `data-plane-api` applies its ClickHouse
+migrations, and most services wait for PostgreSQL or ClickHouse. With native
+sidecars all of them reach the network, and the chart's Jobs complete without
+any opt-out.
+
+Turn them on mesh-wide in the Istio installation (`ENABLE_NATIVE_SIDECARS=true`
+on istiod), or for this chart's pods only:
 
 ```yaml
 global:
-  podLabels:
-    sidecar.istio.io/inject: "true"
+  podAnnotations:
+    sidecar.istio.io/nativeSidecar: "true"
+```
+
+`global.podAnnotations` reaches every pod the chart renders, Jobs included.
+
+### Classic sidecars are not supported
+
+With a classic sidecar, the proxy starts only after every init container has
+finished. Where traffic is redirected before init containers run, as with the
+Istio CNI plugin, the init containers that reach PostgreSQL or ClickHouse wait
+for a proxy that is not there yet, and the pods stay in `Init`. A classic
+sidecar also never exits, so a Job pod never finishes: the install or upgrade
+waits on the secrets generator and the PostgreSQL bootstrap until it times out.
+Excluding ports from redirection or running init containers as the proxy's
+user (UID 1337) gets past the first problem, but sends that traffic without
+mutual TLS, which STRICT rejects.
+
+If you must keep classic sidecars, leave Jobs out of the mesh, and expect the
+init containers to fail wherever the CNI plugin is in use:
+
+```yaml
+global:
   jobs:
-    podLabels:
+    podAnnotations:
       sidecar.istio.io/inject: "false"
 ```
 
-Native sidecars, available on Kubernetes 1.29 and later when the mesh is
-configured to use them, exit with the Job and need no opt-out.
+### Outbound traffic
 
-Running the chart inside a service mesh is not validated yet. Init containers
-that reach PostgreSQL or ClickHouse before the sidecar is ready can stay in
-`Init` with a classic sidecar. Test injection in a non-production namespace first.
+TrustGuard calls the hosted Firewall (`firewall.neuraltrust.ai`, or
+`firewall.us.neuraltrust.ai`) unless the Firewall runs in-cluster. With Istio's
+default `outboundTrafficPolicy: ALLOW_ANY` that works as is. With
+`REGISTRY_ONLY`, declare the host:
+
+```yaml
+apiVersion: networking.istio.io/v1
+kind: ServiceEntry
+metadata:
+  name: neuraltrust-firewall
+spec:
+  hosts: ["firewall.neuraltrust.ai"]
+  location: MESH_EXTERNAL
+  resolution: DNS
+  ports:
+    - number: 443
+      name: https
+      protocol: TLS
+```
+
+Declare any other external host the same way: a managed database, an OpenID
+provider, or an image registry the services call at runtime.
+
+### What `istioctl analyze` reports
+
+Expect `IST0118` Info messages for the ClickHouse `native`, PostgreSQL
+`postgresql` and collector `otlp` / `otlp-http` Service ports. The names do not
+follow Istio's protocol prefixes, so Istio detects the protocol from the
+traffic, which works for all four. They are not warnings.
 
 ## PostgreSQL bootstrap Job
 

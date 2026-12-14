@@ -147,3 +147,75 @@ name: {{ include "clickhouse.fullname" .ctx }}
 key: admin-password
 {{- end -}}
 {{- end }}
+
+{{/*
+System log tables the server creates with its default configuration
+(clickhouse-server 26.10). Retention applies to these names only: setting a
+<ttl> on a log the server does not define would create it. Review this list
+when the image moves to a new major version.
+*/}}
+{{- define "clickhouse.systemLogs.known" -}}
+{{- list "aggregated_zookeeper_log" "asynchronous_insert_log" "asynchronous_metric_log" "background_schedule_pool_log" "backup_log" "blob_storage_log" "crash_log" "delta_lake_metadata_log" "error_log" "iceberg_metadata_log" "metric_log" "opentelemetry_span_log" "part_log" "processors_profile_log" "query_log" "query_metric_log" "query_thread_log" "query_views_log" "s3queue_log" "text_log" "trace_log" "zookeeper_connection_log" | toJson -}}
+{{- end }}
+
+{{/*
+"true" when the chart manages system log retention (clickhouse.systemLogs.enabled,
+default on).
+*/}}
+{{- define "clickhouse.systemLogs.enabled" -}}
+{{- $cfg := default dict .Values.systemLogs -}}
+{{- if or (not (hasKey $cfg "enabled")) (eq (toString $cfg.enabled) "true") -}}true{{- end -}}
+{{- end }}
+
+{{/*
+The disabled log names, validated: each becomes an XML element name in
+config.d, so a typo would stop the server from starting.
+*/}}
+{{- define "clickhouse.systemLogs.disabled" -}}
+{{- $cfg := default dict .Values.systemLogs -}}
+{{- $out := list -}}
+{{- range (default list $cfg.disabled) -}}
+{{- $n := toString . -}}
+{{- if not (regexMatch "^[a-z][a-z0-9_]*_log$" $n) -}}
+{{- fail (printf "clickhouse.systemLogs.disabled: %q is not a system log table name (lowercase, ending in _log)" $n) -}}
+{{- end -}}
+{{- $out = append $out $n -}}
+{{- end -}}
+{{- $out | uniq | toJson -}}
+{{- end }}
+
+{{/*
+config.d/system-logs.xml: every known log not disabled is kept for
+systemLogs.ttlDays days; every disabled log is removed. Only <ttl> is set on a
+kept log, because the server rejects <engine> together with <ttl> and keeps its
+own partitioning and flush settings. When this content changes, the server
+renames the old table to <name>_N on its next flush and keeps it, and it keeps
+the table of a log that is turned off. The chart never drops tables: the
+operator does (README-EXTERNAL.md).
+*/}}
+{{- define "clickhouse.systemLogs.xml" -}}
+{{- $cfg := default dict .Values.systemLogs -}}
+{{- $days := 7 -}}
+{{- if hasKey $cfg "ttlDays" -}}
+{{- $days = int $cfg.ttlDays -}}
+{{- if ne (toString $days) (toString $cfg.ttlDays) -}}
+{{- fail "clickhouse.systemLogs.ttlDays must be a whole number of days, 1 or more" -}}
+{{- end -}}
+{{- end -}}
+{{- if lt $days 1 -}}
+{{- fail "clickhouse.systemLogs.ttlDays must be a whole number of days, 1 or more" -}}
+{{- end -}}
+{{- $disabled := include "clickhouse.systemLogs.disabled" . | fromJsonArray -}}
+<clickhouse>
+{{- range (include "clickhouse.systemLogs.known" . | fromJsonArray) }}
+{{- if not (has . $disabled) }}
+  <{{ . }}>
+    <ttl>event_date + INTERVAL {{ $days }} DAY DELETE</ttl>
+  </{{ . }}>
+{{- end }}
+{{- end }}
+{{- range $disabled }}
+  <{{ . }} remove="1"/>
+{{- end }}
+</clickhouse>
+{{- end }}

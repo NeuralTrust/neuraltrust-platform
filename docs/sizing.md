@@ -109,7 +109,7 @@ installation sustains. Measure under your own traffic before tuning.
 |---|---|---|
 | Firewall CPU workers (in-cluster Firewall only) | 1 vCPU / 3 GiB each; limit 2 vCPU / 4 GiB | Seven Deployments and eleven pods with all products (`topic-guard`, `prompt-jailbreak`, `dlp` and `multiturn-guard` run two replicas each); six and ten with TrustGuard only, which drops `complexity`. `topic-guard`, `dlp` and `multiturn-guard` are limited at 5 GiB |
 | `data-plane-api` (opt-in) | 1 vCPU / 3 GiB per replica, two replicas; limit 2 vCPU / 6 GiB | Only with `global.products.dataPlane: true`. Runs evaluations in-process unless `k8sJobs` is on |
-| ClickHouse (External, SaaS) | 1 vCPU / 4 GiB; limit 4 vCPU / 8 GiB | 50 GiB volume; keep headroom for analytics queries |
+| ClickHouse (External, SaaS) | 1 vCPU / 4 GiB; limit 4 vCPU / 8 GiB | 50 GiB volume by default, for evaluation. Size production before the first install: the volume cannot change size through the chart later ([README-EXTERNAL.md](../README-EXTERNAL.md#sizing-the-clickhouse-volume)) |
 | In-cluster PostgreSQL | 500m / 2 GiB | Prefer managed stores in production |
 | In-cluster Redis | 100m / 128 MiB | Prefer managed stores in production |
 
