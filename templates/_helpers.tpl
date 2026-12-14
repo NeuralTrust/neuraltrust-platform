@@ -3895,9 +3895,15 @@ true
 {{- end -}}
 {{- end }}
 
+{{/*
+Name of the hybrid egress Service (and the prefix of its -config ConfigMap).
+global.clickstack.egress.fullnameOverride is the documented key. nameOverride,
+which values.yaml documented before and no template read, is accepted as a
+fallback so a value already set starts working; fullnameOverride wins.
+*/}}
 {{- define "neuraltrust-platform.clickstackEgress.fullname" -}}
 {{- $cfg := default dict (default dict (default dict .Values.global).clickstack).egress -}}
-{{- default "clickstack-egress-collector" $cfg.fullnameOverride | trunc 63 | trimSuffix "-" -}}
+{{- coalesce $cfg.fullnameOverride $cfg.nameOverride "clickstack-egress-collector" | trunc 63 | trimSuffix "-" -}}
 {{- end }}
 
 {{/*

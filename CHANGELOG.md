@@ -41,6 +41,48 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
   upgrading. `watchdog.telemetry.otlp.endpoint` still overrides the default in
   every mode.
 
+## [v4.12.0] — 2026-12-14
+
+### Added
+
+- **DataBridge metrics with operational telemetry (saas).** With
+  `global.observability.operationalTelemetry: true`, DataBridge now pushes its
+  own metrics over OTLP: connected DataAgents, disconnects by reason,
+  send-buffer saturation, query and peer-forward latency, and
+  `nt.service.uptime`. They go where the other control-plane services send
+  theirs: `global.observability.collector.endpoint` when set, else the
+  in-release `clickstack-collector`, with its token. Off by default; installs
+  that have not opted in render an unchanged DataBridge and its pods do not
+  roll. Takes effect with a DataBridge image that includes the exporter; older
+  images ignore the new keys.
+
+## [v4.11.1] — 2026-12-13
+
+### Fixed
+
+- **The hybrid egress Service name can be overridden with the documented key.**
+  `values.yaml` documented `global.clickstack.egress.nameOverride`, but the chart
+  only read `fullnameOverride`, so setting the documented key changed nothing.
+  `values.yaml` now documents `fullnameOverride`, and `nameOverride` is read as
+  a fallback, so a value already set takes effect on upgrade: the Service, its
+  `-config` ConfigMap and every OTLP endpoint and `NO_PROXY` entry that points
+  at it are renamed. With neither key set, nothing changes.
+
+## [v4.11.0] — 2026-12-13
+
+### Added
+
+- **`trustguard.config.trustgateMcpHosts`** tells TrustGuard the hosts TrustGate
+  serves MCP on, as `TRUSTGUARD_V2_TRUSTGATE_MCP_HOSTS`. With them TrustGuard
+  places an agent hook's MCP call through TrustGate on its server (Gmail,
+  Linear, ...), so Controls scoped to a server act at the hook as well as in
+  TrustGate. Left empty, TrustGuard reads TrustGate's own `MCP_BASE_DOMAIN`
+  from `agentgateway-env-vars` when this release installs TrustGate, so an
+  overridden `agentgateway.config.mcpBaseDomain` is followed too; restart
+  TrustGuard after changing only that value. Set it yourself when TrustGate
+  runs elsewhere or also serves extra MCP base domains. Unset, TrustGuard warns
+  at start; TrustGuard images without the setting ignore it.
+
 ## [v4.10.4] — 2026-12-10
 
 ### Fixed

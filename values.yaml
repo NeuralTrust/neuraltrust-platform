@@ -165,7 +165,9 @@ global:
     protocol: ""
     insecure: false
     egress:
-      nameOverride: "" # ClusterIP Service name (default clickstack-egress-collector)
+      # ClusterIP Service name (default clickstack-egress-collector). Products,
+      # watchdog and NO_PROXY follow it. nameOverride is read as a fallback.
+      fullnameOverride: ""
       clientId: "otlp-egress" # non-secret oauth2client placeholder
       clientSecret: "unused" # non-secret oauth2client placeholder (broker ignores it)
       endpoint: "" # OTLP/HTTP base; default https://telemetry.neuraltrust.ai
