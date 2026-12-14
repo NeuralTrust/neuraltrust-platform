@@ -3937,21 +3937,59 @@ NeuralTrust, so nothing renders them on by default.
 
 {{/*
 Support telemetry allowlist: the only metric names, datapoint attribute keys
-and resource attribute keys an install may send to NeuralTrust. Every value
-these keys take comes from a fixed set in the product code. The public
-docs list the same set; change both together. Dots are written [.] so
-the patterns need no escaping in YAML or OTTL strings.
+and resource attribute keys an install may send to NeuralTrust, the services
+they may come from, and the shape each datapoint attribute value must have.
+Every value these keys take comes from a fixed set in the product code; a
+value outside its shape leaves as "other". The public docs list the same set;
+change both together. Dots are written [.] so the patterns need no escaping in
+YAML or OTTL strings.
 */}}
 {{- define "neuraltrust-platform.supportTelemetry.metricNamesRegex" -}}
 ^(http[.]server[.]request[.]duration|agentgateway[.]request[.]outcome_total|trustguard[.]evaluate[.]requests|trustguard[.]evaluate[.]duration|nt[.]service[.]uptime|watchdog[.]up)$
 {{- end -}}
 
+{{- /* The services allowlisted metrics may come from. Other services emit
+       http.server.request.duration and nt.service.uptime too, with their own
+       routes, and are dropped. watchdog.up is the exception: its sender is the
+       watchdog (senderServiceName). */ -}}
+{{- define "neuraltrust-platform.supportTelemetry.servicesRegex" -}}
+^(trustgate|trustguard)$
+{{- end -}}
+
+{{- define "neuraltrust-platform.supportTelemetry.senderServiceName" -}}
+neuraltrust-watchdog
+{{- end -}}
+
+{{- /* Datapoint attribute key -> the shape its value must match. The keys are
+       the datapoint attribute allowlist (pointAttributesRegex). */ -}}
+{{- define "neuraltrust-platform.supportTelemetry.pointAttributeShapes" -}}
+effectiveOutcome: '^(allow|report|skip|transform|ask|block|error|other)$'
+engine: '^v[0-9]{1,2}$'
+http.request.method: '^(GET|HEAD|POST|PUT|DELETE|CONNECT|OPTIONS|TRACE|PATCH|_OTHER|other)$'
+http.response.status_class: '^[1-5]xx$'
+http.response.status_code: '^[1-5][0-9]{2}$'
+http.route: '^((/[a-z0-9_.{}-]{1,32}){1,6}|[a-z0-9_.]{1,64})$'
+operation: '^(evaluate|evaluate_claude|other)$'
+outcome: '^(allowed|denied_auth|denied_forbidden|denied_throttled|denied_policy|client_error|server_error|probe|other)$'
+plane: '^(proxy|mcp|agent|admin|data|control|other)$'
+route: '^[a-z0-9_.]{1,64}$'
+status: '^[1-5]xx$'
+{{- end -}}
+
 {{- define "neuraltrust-platform.supportTelemetry.pointAttributesRegex" -}}
-^(http[.]request[.]method|http[.]route|http[.]response[.]status_class|http[.]response[.]status_code|plane|route|outcome|operation|effectiveOutcome|status|engine)$
+{{- $keys := list -}}
+{{- range $k := keys (include "neuraltrust-platform.supportTelemetry.pointAttributeShapes" . | fromYaml) | sortAlpha -}}
+{{- $keys = append $keys (replace "." "[.]" $k) -}}
+{{- end -}}
+^({{ join "|" $keys }})$
 {{- end -}}
 
 {{- define "neuraltrust-platform.supportTelemetry.resourceAttributesRegex" -}}
 ^(service[.]name|service[.]version|service[.]instance[.]id|nt[.]deployment_mode|nt[.]support_sender)$
+{{- end -}}
+
+{{- define "neuraltrust-platform.supportTelemetry.versionRegex" -}}
+^[A-Za-z0-9._+-]{1,64}$
 {{- end -}}
 
 {{- define "neuraltrust-platform.clickstackEgress.endpointHost" -}}

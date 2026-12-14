@@ -969,7 +969,7 @@ control-plane-api:
         replicas: 2
         image:
           repository: "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/control-plane-api"
-          tag: "v1.33.0"
+          tag: "v1.34.0"
           pullPolicy: IfNotPresent
         config:
           controlPlaneApiUrl: ""
@@ -1029,7 +1029,7 @@ control-plane-app:
         replicas: 2
         image:
           repository: "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/app"
-          tag: "v3.15.5"
+          tag: "v3.15.6"
           pullPolicy: IfNotPresent
         config:
           nodeEnv: production
@@ -1367,7 +1367,7 @@ data-plane-api:
               resources: {}
         image:
           repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/data-plane-api
-          tag: v1.64.0
+          tag: v1.65.0
           pullPolicy: IfNotPresent
         accessMode: ReadWriteOnce
         storage: 10Gi

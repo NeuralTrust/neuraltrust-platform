@@ -4,6 +4,22 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Fixed
+
+- **Hybrid support telemetry checks the sending service and every label
+  value, as the published allowlist says.** With
+  `global.observability.operationalTelemetry: true`, the egress collector now
+  forwards the allowlisted metrics only from TrustGate and TrustGuard
+  (`watchdog.up` only from the watchdog). Other services in the data plane
+  emit `http.server.request.duration` and `nt.service.uptime` too, with their
+  own routes, and are dropped. Each datapoint attribute value must match a
+  fixed shape (a known method, status, outcome or route template), and leaves
+  as `other` when it does not, so a raw request path never leaves the
+  cluster. A `service.version` that is not a release string, and a
+  `service.instance.id` that is not a string, are removed. Nothing changes
+  unless operational telemetry is on; then the egress collector restarts once
+  on upgrade.
+
 ## [v4.12.2] — 2026-12-14
 
 ### Fixed

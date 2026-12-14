@@ -53,29 +53,43 @@ processors:
     send_batch_max_size: 200
     timeout: 1s
   {{- if $supportMetrics }}
-  # Support telemetry allowlist: these metric names, these datapoint attribute
-  # keys, these resource attribute keys. Everything else is dropped here,
-  # before it leaves the cluster.
+  # Support telemetry allowlist: these metric names from these services, these
+  # datapoint attribute keys with values of a fixed shape, these resource
+  # attribute keys. Everything else is dropped here, before it leaves the
+  # cluster. A metric matching any condition below is dropped.
   filter/support_metrics:
     error_mode: ignore
     metrics:
       metric:
         - 'not IsMatch(metric.name, "{{ include "neuraltrust-platform.supportTelemetry.metricNamesRegex" . }}")'
+        - 'metric.name != "watchdog.up" and not IsMatch(resource.attributes["service.name"], "{{ include "neuraltrust-platform.supportTelemetry.servicesRegex" . }}")'
+        - 'metric.name == "watchdog.up" and resource.attributes["service.name"] != "{{ include "neuraltrust-platform.supportTelemetry.senderServiceName" . }}"'
   transform/support_metrics:
     error_mode: ignore
     metric_statements:
       - context: datapoint
         statements:
           - 'keep_matching_keys(datapoint.attributes, "{{ include "neuraltrust-platform.supportTelemetry.pointAttributesRegex" . }}")'
+          {{- /* Only a string or an int (status_code is an int) can pass.
+                 IsMatch would read any other type as a string, bytes as hex,
+                 which can fit a shape, so every other type becomes "other". */}}
+          {{- range $key, $shape := include "neuraltrust-platform.supportTelemetry.pointAttributeShapes" . | fromYaml }}
+          {{- $v := printf "datapoint.attributes[%q]" $key }}
+          - 'set({{ $v }}, "other") where {{ $v }} != nil and (not (IsString({{ $v }}) or IsInt({{ $v }})) or not IsMatch({{ $v }}, "{{ $shape }}"))'
+          {{- end }}
       - context: scope
         statements:
           - 'delete_matching_keys(scope.attributes, ".*")'
       - context: resource
         statements:
+          {{- /* SHA256 errors on a non-string, and error_mode: ignore would
+                 then let the raw value through, so drop those first. */}}
+          - 'delete_key(resource.attributes, "service.instance.id") where resource.attributes["service.instance.id"] != nil and not IsString(resource.attributes["service.instance.id"])'
           - 'set(resource.attributes["service.instance.id"], SHA256(resource.attributes["service.instance.id"])) where resource.attributes["service.instance.id"] != nil'
           - 'set(resource.attributes["nt.deployment_mode"], "{{ .Values.global.deploymentMode | default "hybrid" }}")'
           - 'set(resource.attributes["nt.support_sender"], "clickstack-egress-collector")'
           - 'keep_matching_keys(resource.attributes, "{{ include "neuraltrust-platform.supportTelemetry.resourceAttributesRegex" . }}")'
+          - 'delete_key(resource.attributes, "service.version") where resource.attributes["service.version"] != nil and (not IsString(resource.attributes["service.version"]) or not IsMatch(resource.attributes["service.version"], "{{ include "neuraltrust-platform.supportTelemetry.versionRegex" . }}"))'
   {{- end }}
 
 exporters:
