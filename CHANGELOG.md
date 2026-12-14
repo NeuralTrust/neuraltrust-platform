@@ -4,6 +4,46 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Fixed
+
+- **In-cluster ClickHouse no longer fills its volume with its own logs.**
+  ClickHouse's diagnostic tables (`system.query_log`, `system.metric_log`,
+  `system.text_log` and the rest) had no expiry and grew until the disk was
+  full, after which DataCore could no longer run its migrations. Kept logs now
+  expire after 7 days (`clickhouse.systemLogs.ttlDays`), and the noisiest ones
+  (`trace_log`, `text_log`, `opentelemetry_span_log`,
+  `processors_profile_log`, `query_metric_log`, `query_thread_log`) are turned
+  off (`clickhouse.systemLogs.disabled`). `clickhouse-0` restarts once on
+  upgrade, and again whenever its configuration changes. Set
+  `clickhouse.systemLogs.enabled: false` to keep ClickHouse's defaults.
+  Managed ClickHouse is not affected.
+
+  The chart never drops tables. On an existing install, ClickHouse keeps the
+  log tables it had before the upgrade (renamed `system.<name>_0`) and the
+  tables of the logs now turned off, with their data. To get that space back,
+  drop them as described in README-EXTERNAL.md, "ClickHouse system logs".
+
+### Docs
+
+- **Sizing the in-cluster ClickHouse volume.** README-EXTERNAL.md now explains
+  that the 50Gi default is for evaluation, how to size production from
+  measured daily growth, and how to grow the volume of an existing install,
+  which the chart cannot do because a StatefulSet's volume size is fixed.
+- **Running in an Istio mesh.** Validated with Istio 1.32 on Kubernetes 1.34,
+  STRICT mutual TLS, with and without the Istio CNI plugin. Native sidecars are
+  the supported mode, set mesh-wide or per pod with
+  `global.podAnnotations: {sidecar.istio.io/nativeSidecar: "true"}`; the chart's
+  Jobs then need no opt-out. Classic sidecars are not supported, because
+  migrations and database waits run in init containers. docs/pod-metadata.md
+  covers the settings, outbound rules for the hosted Firewall and the expected
+  `istioctl analyze` output.
+
+### Added
+
+- **`clickhouse.extraConfig`** takes raw ClickHouse server configuration for
+  the in-cluster ClickHouse. It is mounted last in `config.d`, so it can
+  override the chart's own settings.
+
 ## [v4.12.1] — 2026-12-14
 
 ### Changed
