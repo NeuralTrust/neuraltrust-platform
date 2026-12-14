@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.12.3] — 2026-12-14
+
 ### Fixed
 
 - **Hybrid support telemetry checks the sending service and every label
