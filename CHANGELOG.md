@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.12.2] — 2026-12-14
+
 ### Fixed
 
 - **In-cluster ClickHouse no longer fills its volume with its own logs.**
