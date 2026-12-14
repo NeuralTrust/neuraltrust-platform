@@ -16,21 +16,21 @@ dependencies:
       - infrastructure
   # TrustTest evaluation API. Opt-in in every mode: global.products.dataPlane: true.
   - name: data-plane-api
-    version: 1.7.30
+    version: 1.7.31
     repository: file://./charts/data-plane-api
     tags:
       - neuraltrust
       - v2
   # Control-plane API — external only (templates gated by isExternal).
   - name: control-plane-api
-    version: 0.1.28
+    version: 0.1.29
     repository: file://./charts/control-plane-api
     tags:
       - neuraltrust
       - v2
   # Control-plane App/UI — external only.
   - name: control-plane-app
-    version: 0.1.89
+    version: 0.1.90
     repository: file://./charts/control-plane-app
     tags:
       - neuraltrust
@@ -102,7 +102,7 @@ dependencies:
       - neuraltrust
   # Watchdog — optional self-monitoring/self-healing.
   - name: watchdog
-    version: 0.3.40
+    version: 0.3.41
     repository: file://./charts/watchdog
     condition: watchdog.enabled
     tags:
