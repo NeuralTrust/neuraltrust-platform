@@ -224,9 +224,6 @@ The collector writes signals to the `otel` ClickHouse database.
 DataCore serves residency queries and AlertEngine evaluates rules and forwards
 findings to configured SIEM/integration destinations.
 
-Set `global.observability.hostedExport.enabled: false` for a deployment with no
-hosted telemetry egress.
-
 ## SaaS: customer-owned control plane
 
 `saas` is a superset of `external`: same control-plane stack, plus DataBridge
@@ -405,13 +402,11 @@ can only read `.Values.global`, which is exactly why the older
 Do not confuse the collectors:
 
 - The umbrella OTel Collector (`global.observability.enabled`) is portable
-  cluster observability and can optionally export to NeuralTrust.
+  cluster observability and keeps it in the cluster.
 - Hybrid product OTLP uses the DataAgent-co-located `clickstack-egress-collector`
   (mandatory; enrolment-backed). There is no hybrid opt-out.
 - The ClickStack OTel Collector is an external-mode application component that
   lands self-hosted product telemetry in ClickHouse.
-
-Disabling hosted export does not disable the external-mode ClickStack pipeline.
 
 ## AgentGateway public routing (exact + wildcards)
 

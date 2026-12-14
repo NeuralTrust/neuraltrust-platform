@@ -166,7 +166,8 @@ data:
   # Hybrid: plain OTLP to local clickstack-egress-collector (enrolment auth).
   {{- include "neuraltrust-platform.clickstack.otlpEnv" . | nindent 2 }}
   {{- if eq (include "neuraltrust-platform.operationalTelemetry.enabled" .) "true" }}
-  {{- /* Opt-in: these leave the cluster for NeuralTrust. Same local egress as
+  {{- /* Opt-in: the egress collector forwards an allowlist of these metrics to
+         NeuralTrust and drops the traces. Same local egress as
          host:port (the app appends /v1/traces|metrics); plaintext in-cluster,
          the egress sidecar owns auth. */}}
   {{- $egressHost := printf "%s:4318" (include "neuraltrust-platform.clickstackEgress.endpointHost" .) }}

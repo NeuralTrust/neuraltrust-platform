@@ -49,10 +49,8 @@ IPv6 literals are bracketed ([::]:port); IPv4 left bare (0.0.0.0:port).
 {{/*
 True/false-ish helper: returns "true" when the in-chart OTel Collector
 should render. Default OFF (`global.observability.enabled: false`).
-Watchdog no longer auto-enables the collector: the customer-minimal path
-pushes logs/check metrics directly to hosted OTLP and keeps the cluster to a
-single watchdog StatefulSet. Set `global.observability.enabled: true` for the
-full in-cluster collector stack (component traces, kubeletstats, local RED).
+Watchdog does not auto-enable the collector. Set
+`global.observability.enabled: true` for the full in-cluster collector stack (component traces, kubeletstats, local RED).
 */}}
 {{- define "neuraltrust-platform.otelCollector.enabled" -}}
 {{- $obs := default dict (default dict .Values.global).observability -}}
@@ -74,48 +72,6 @@ Renders as host:port (no scheme) so callers can choose http:// or grpc.
 
 {{- define "neuraltrust-platform.otelCollector.otlpGRPCEndpoint" -}}
 {{- printf "%s:4317" (include "neuraltrust-platform.otelCollector.endpointHost" .) -}}
-{{- end -}}
-
-{{/*
-Resolve the hosted-export bearer token. Returns the literal token string
-or empty string. Order:
-  1. .Values.global.observability.hostedExport.auth.tokenValue
-  2. existing Secret (lookup) under tokenSecretName/tokenSecretKey
-
-CRITICAL: this MUST never `fail` when the token is missing. The caller
-uses the empty result as the gate for whether to render the
-`otlphttp/neuraltrust` exporter at all.
-*/}}
-{{- define "neuraltrust-platform.otelCollector.hostedToken" -}}
-{{- $obs := default dict (default dict .Values.global).observability -}}
-{{- $hosted := default dict $obs.hostedExport -}}
-{{- $auth := default dict $hosted.auth -}}
-{{- if and $auth.tokenValue (ne ($auth.tokenValue | toString) "") -}}
-{{- $auth.tokenValue -}}
-{{- else if $auth.tokenSecretName -}}
-{{- $secret := lookup "v1" "Secret" .Release.Namespace $auth.tokenSecretName -}}
-{{- if and $secret (kindIs "map" $secret) (hasKey $secret "data") -}}
-  {{- $key := default "token" $auth.tokenSecretKey -}}
-  {{- if hasKey $secret.data $key -}}
-{{- index $secret.data $key | b64dec -}}
-  {{- end -}}
-{{- end -}}
-{{- end -}}
-{{- end -}}
-
-{{/*
-Returns "true" iff the hosted exporter should be rendered into the
-collector pipeline. Both the feature flag must be on AND a token must
-be resolvable. If either is false, the exporter is silently omitted —
-the collector still runs and continues to scrape locally.
-*/}}
-{{- define "neuraltrust-platform.otelCollector.hostedExportRender" -}}
-{{- $obs := default dict (default dict .Values.global).observability -}}
-{{- $hosted := default dict $obs.hostedExport -}}
-{{- if $hosted.enabled -}}
-  {{- $token := include "neuraltrust-platform.otelCollector.hostedToken" . -}}
-  {{- if $token -}}true{{- end -}}
-{{- end -}}
 {{- end -}}
 
 {{/*

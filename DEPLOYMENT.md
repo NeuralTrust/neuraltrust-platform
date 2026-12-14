@@ -185,19 +185,10 @@ it; set `global.postgresql.schemaPreflight.enabled: true` to check upgrades too.
 The umbrella OTel Collector is available in both modes. It is separate from
 the external-only ClickStack collector:
 
-- umbrella collector: cluster metrics, events, traces, optional hosted export
+- umbrella collector: cluster metrics, events and traces, kept in your cluster
 - ClickStack collector: external-mode product telemetry landing in ClickHouse
 
-For no-egress external deployments:
-
-```yaml
-global:
-  observability:
-    hostedExport:
-      enabled: false
-```
-
-See [docs/observability.md](./docs/observability.md).
+Neither sends telemetry to NeuralTrust. See [docs/observability.md](./docs/observability.md).
 
 ## 7. TrustGuard Firewall
 

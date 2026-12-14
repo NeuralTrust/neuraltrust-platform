@@ -622,14 +622,6 @@ External mode only — hybrid deploys no ClickHouse.
 
 > **`global.customCaCert`.** Mounts a corporate CA bundle for HTTP/TLS egress (LLM APIs, etc.). With `k8sJobs.enabled`, data-plane-api mounts the same Secret into its evaluation Jobs, so the Secret must also exist in the Jobs namespace.
 
-### Observability
-
-Created only when explicitly enabled. None are auto-generated — operators bring their own values.
-
-| Kubernetes Secret | Key | Required | Description |
-|---|---|---|---|
-| `neuraltrust-observability-token` | `token` | When the umbrella OTel collector needs hosted export (`global.observability.hostedExport.enabled`, default true) | Bearer token for `collector.neuraltrust.ai`. **Never auto-generated randomly.** Supply via `global.observability.hostedExport.auth.tokenValue`, pre-create it (`./create-secrets.sh --secret neuraltrust-observability-token/token=<token>`), or let Helm preserve an existing Secret via `lookup` on upgrade. Without it, hosted OTLP export is omitted. Watchdog customer installs use ClickStack instead (see Hybrid / External ClickStack rows); an explicit `false` on `hostedExport.enabled` is honoured (Sprig `default` must not treat boolean false as unset). |
-
 ### Firewall
 
 For an in-cluster decision backend using an API key, create a separate Secret

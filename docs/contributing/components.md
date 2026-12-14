@@ -34,9 +34,8 @@ an image helper and the shared pull-secret helper (see
 ## Observability
 
 - The in-chart OpenTelemetry Collector lives in `templates/otel-collector/` and
-  is off unless `global.observability.enabled` is set. Sending telemetry to
-  NeuralTrust (`global.observability.hostedExport`) is opt-in, and an install
-  without a token must still render.
+  is off unless `global.observability.enabled` is set. It exports nowhere
+  outside the cluster by default; telemetry to NeuralTrust is always opt-in.
 - Subcharts route OTLP to `global.observability.collector.endpoint` when it is
   set. Do not add per-subchart endpoint settings.
 - Prometheus Operator resources render only when both
