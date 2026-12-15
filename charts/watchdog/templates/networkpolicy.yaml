@@ -37,6 +37,20 @@ spec:
           protocol: TCP
     - to:
         - podSelector: {}
+    {{- if eq (include "neuraltrust-platform.supportTelemetry.forwarder" .) "true" }}
+    {{- /* Support telemetry: the NeuralTrust token exchange and metrics hosts
+           of the region, both on TCP 443. A NetworkPolicy cannot name hosts;
+           restrict further with your CNI's FQDN policy, or through a proxy
+           (global.proxy) add the proxy's address in extraEgress. */}}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+        - ipBlock:
+            cidr: ::/0
+      ports:
+        - port: 443
+          protocol: TCP
+    {{- end }}
     {{- with .Values.networkPolicy.egress.extraEgress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}

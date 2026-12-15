@@ -16,7 +16,7 @@ dependencies:
       - infrastructure
   # TrustTest evaluation API. Opt-in in every mode: global.products.dataPlane: true.
   - name: data-plane-api
-    version: 1.7.31
+    version: 1.7.32
     repository: file://./charts/data-plane-api
     tags:
       - neuraltrust
@@ -38,7 +38,7 @@ dependencies:
   # TrustGate (values: agentgateway; K8s: agentgateway-*). Hybrid gated by
   # global.products.trustgate.
   - name: agentgateway
-    version: 0.1.103
+    version: 0.1.104
     repository: file://./charts/agentgateway
     tags:
       - neuraltrust
@@ -96,13 +96,13 @@ dependencies:
   # Firewall is part of TrustGuard. Templates follow the TrustGuard product
   # gate in both modes (opt-in in hybrid, opt-out in external).
   - name: firewall
-    version: 2.2.12
+    version: 2.2.13
     repository: file://./charts/firewall
     tags:
       - neuraltrust
   # Watchdog — optional self-monitoring/self-healing.
   - name: watchdog
-    version: 0.3.41
+    version: 0.3.42
     repository: file://./charts/watchdog
     condition: watchdog.enabled
     tags:

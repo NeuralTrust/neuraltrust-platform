@@ -705,6 +705,22 @@ Secret produces a pod that cannot start. Fail at render instead.
     {{- fail (printf "infrastructure.clickhouse.external.host=%q is set but nothing reads it. That block is inert: .Values.infrastructure is an umbrella key, so the datacore, alertengine and clickstack-otel-collector subcharts cannot see it, and they would each still dial the in-cluster \"clickhouse\" Service -- which infrastructure.clickhouse.deploy=false means is never rendered. Set global.clickhouse.host (plus httpPort / nativePort / user / tls / existingSecret as your endpoint needs) instead: every consumer resolves through it. See README-EXTERNAL.md." $legacyHost) -}}
   {{- end -}}
 {{- end -}}
+{{- /* Support telemetry in external / saas is sent by the watchdog, to the
+       hosts of one region, with an enrolment NeuralTrust issues. Consent without
+       any of those would render as on and send nothing, so it fails instead. */ -}}
+{{- if eq (include "neuraltrust-platform.supportTelemetry.forwarder" .) "true" -}}
+  {{- $st := default dict (default dict $global.observability).supportTelemetry -}}
+  {{- if not (default dict .Values.watchdog).enabled -}}
+    {{- fail "global.observability.supportTelemetry.enabled needs watchdog.enabled=true in external and saas mode: the watchdog is what sends support telemetry." -}}
+  {{- end -}}
+  {{- if not (has (toString (default "" $st.region)) (list "eu" "us")) -}}
+    {{- fail (printf "global.observability.supportTelemetry.region must be eu or us (got %q): it selects the NeuralTrust hosts the metrics go to." (toString (default "" $st.region))) -}}
+  {{- end -}}
+  {{- $enr := default dict $st.enrolment -}}
+  {{- if not (or $enr.existingSecret $enr.token) -}}
+    {{- fail "global.observability.supportTelemetry needs an enrolment token from NeuralTrust: set enrolment.existingSecret to a Secret holding it under enrolment.secretKey (ENROLMENT_TOKEN), or enrolment.token." -}}
+  {{- end -}}
+{{- end -}}
 {{- /* Operator pod labels and annotations must not take a key a selector or the
        chart owns. */ -}}
 {{- include "neuraltrust-platform.podMetadata.validate" . -}}

@@ -709,6 +709,31 @@ global:
     # open; toggle any time with `helm upgrade --reuse-values --set
     # global.observability.operationalTelemetry=true|false` (pods roll).
     operationalTelemetry: false
+    # Support telemetry: a fixed allowlist of health metrics (request rate,
+    # errors, latency and uptime of TrustGate and TrustGuard; no payloads, no
+    # tenant or user identifiers) sent to NeuralTrust so support can see your
+    # install's health. Off unless you opt in.
+    #   external / saas: the watchdog sends them, so watchdog.enabled must be
+    #     true. It authenticates with an enrolment token NeuralTrust issues for
+    #     your organization and reaches the hosts of `region` only (outbound TCP
+    #     443): databridge.neuraltrust.ai and telemetry.neuraltrust.ai, or their
+    #     .us. hosts. TrustGate's own metrics are turned on in-cluster so the
+    #     watchdog can read them.
+    #   hybrid: same as operationalTelemetry: true (the egress collector sends
+    #     the allowlist with the DataAgent enrolment); region and enrolment are
+    #     not used.
+    #   dedicated: no effect.
+    supportTelemetry:
+      enabled: false
+      # eu or us: where the metrics go. Required when enabled in external/saas.
+      region: ""
+      enrolment:
+        # Preferred: a Secret you create in the release namespace holding the
+        # enrolment token under secretKey. Or set token to have the chart
+        # create the Secret (neuraltrust-watchdog-support-telemetry).
+        existingSecret: ""
+        secretKey: ENROLMENT_TOKEN
+        token: ""
     collector:
       fullnameOverride: "otel-collector"
       # Explicit OTLP destination for control-plane-app, control-plane-api,
@@ -1106,7 +1131,7 @@ control-plane-app:
 # stays agentgateway for now; K8s names stay agentgateway-*.
 agentgateway:
   image:
-    tag: "v1.6.0"
+    tag: "v1.6.1"
   # Empty host/port/sslMode/username/tls inherit from global.postgresql /
   # global.redis, then fall back to the in-cluster Services. Set them here only
   # to point this one service somewhere else.
@@ -1367,7 +1392,7 @@ data-plane-api:
               resources: {}
         image:
           repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/data-plane-api
-          tag: v1.65.0
+          tag: v1.65.1
           pullPolicy: IfNotPresent
         accessMode: ReadWriteOnce
         storage: 10Gi
@@ -1480,7 +1505,7 @@ firewall:
       replicas: 2
       image:
         repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu
-        tag: "v2.60.4"
+        tag: "v2.60.5"
         pullPolicy: IfNotPresent
       resources:
         requests:
@@ -1510,7 +1535,7 @@ firewall:
       image:
         repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu
         # Keep in lockstep with gateway.image.tag.
-        tag: "v2.60.4"
+        tag: "v2.60.5"
         pullPolicy: IfNotPresent
       replicas: 1
       resources:

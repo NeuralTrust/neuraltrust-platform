@@ -112,6 +112,22 @@ data:
       interval: {{ .Values.usageExport.interval }}
       timeout: {{ .Values.usageExport.timeout }}
     {{- end }}
+    {{- if eq (include "neuraltrust-platform.supportTelemetry.forwarder" .) "true" }}
+    {{- /* Opt-in (global.observability.supportTelemetry). The watchdog reads
+           only the allowlisted metrics from runner.clickstack and sends them to
+           the NeuralTrust hosts of the region; it builds those hosts itself,
+           never from global.domain, which in saas mode is the operator's own
+           control plane. The token comes from ENROLMENT_TOKEN on the pod. */}}
+    {{- $st := default dict (default dict (default dict .Values.global).observability).supportTelemetry }}
+    supportTelemetry:
+      enabled: true
+      region: {{ $st.region | quote }}
+      deploymentMode: {{ default "external" (default dict .Values.global).deploymentMode | quote }}
+      enrolmentTokenEnv: ENROLMENT_TOKEN
+      {{- if ne (include "neuraltrust-platform.controlPlane.caSecretName" .) "" }}
+      caFile: {{ include "neuraltrust-platform.customCaCert.path" . | quote }}
+      {{- end }}
+    {{- end }}
     {{- if or .Values.persistence.enabled .Values.overlay.enabled }}
     {{- /* Shared SQLite DB (internal/sqlitedb) on the StatefulSet PVC. Backs
            persisted operational state (statestore) and, when overlay.enabled,

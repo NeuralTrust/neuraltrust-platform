@@ -3932,7 +3932,46 @@ NeuralTrust, so nothing renders them on by default.
 */}}
 {{- define "neuraltrust-platform.operationalTelemetry.enabled" -}}
 {{- $obs := default dict (default dict .Values.global).observability -}}
-{{- if eq (toString (default false $obs.operationalTelemetry)) "true" -}}true{{- end -}}
+{{- if eq (toString (default false $obs.operationalTelemetry)) "true" -}}true
+{{- else if and (eq (include "neuraltrust-platform.supportTelemetry.enabled" .) "true") (eq (include "neuraltrust-platform.isHybrid" .) "true") (ne (include "neuraltrust-platform.isDedicated" .) "true") -}}true
+{{- end -}}
+{{- end -}}
+
+{{/*
+"true" when the operator opted in to support telemetry
+(global.observability.supportTelemetry.enabled), else empty. In hybrid it is
+the same consent as operationalTelemetry (see above); in external and saas the
+watchdog sends it (supportTelemetry.forwarder); dedicated ignores it.
+*/}}
+{{- define "neuraltrust-platform.supportTelemetry.enabled" -}}
+{{- $obs := default dict (default dict .Values.global).observability -}}
+{{- $st := default dict $obs.supportTelemetry -}}
+{{- if eq (toString (default false $st.enabled)) "true" -}}true{{- end -}}
+{{- end -}}
+
+{{/*
+"true" when the watchdog forwards support telemetry: opted in, in external or
+saas mode. The watchdog reads the allowlisted metrics from the in-release
+ClickHouse and sends them to the NeuralTrust hosts of the region.
+*/}}
+{{- define "neuraltrust-platform.supportTelemetry.forwarder" -}}
+{{- if and (eq (include "neuraltrust-platform.supportTelemetry.enabled" .) "true") (eq (include "neuraltrust-platform.isExternal" .) "true") -}}true{{- end -}}
+{{- end -}}
+
+{{/*
+Secret and key holding the support telemetry enrolment token: the operator's
+enrolment.existingSecret, else the chart's own (rendered from enrolment.token).
+*/}}
+{{- define "neuraltrust-platform.supportTelemetry.enrolmentSecretName" -}}
+{{- $obs := default dict (default dict .Values.global).observability -}}
+{{- $enr := default dict (default dict $obs.supportTelemetry).enrolment -}}
+{{- default "neuraltrust-watchdog-support-telemetry" $enr.existingSecret -}}
+{{- end -}}
+
+{{- define "neuraltrust-platform.supportTelemetry.enrolmentSecretKey" -}}
+{{- $obs := default dict (default dict .Values.global).observability -}}
+{{- $enr := default dict (default dict $obs.supportTelemetry).enrolment -}}
+{{- default "ENROLMENT_TOKEN" $enr.secretKey -}}
 {{- end -}}
 
 {{/*

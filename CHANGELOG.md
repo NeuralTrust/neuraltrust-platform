@@ -4,6 +4,24 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Added
+
+- **Support telemetry for external and saas installs
+  (`global.observability.supportTelemetry`), off by default.** With
+  `enabled: true`, `region: eu` or `us`, and an enrolment token from NeuralTrust
+  (`enrolment.existingSecret`, a Secret holding it under `ENROLMENT_TOKEN`; or
+  `enrolment.token`), the watchdog sends NeuralTrust the same allowlisted health
+  metrics hybrid sends, read from the in-release ClickHouse. It needs
+  `watchdog.enabled: true` and outbound TCP 443 to `databridge.neuraltrust.ai`
+  and `telemetry.neuraltrust.ai`, or their `.us.` hosts; through a proxy it uses
+  `global.proxy` and `global.customCaCert`. TrustGate's own metrics are turned on
+  into the in-release collector so the watchdog can read them, and TrustGate
+  pods roll once when you switch it. With network policies on, the watchdog's
+  policy allows that egress. A render with it on and no watchdog, region or
+  enrolment fails with a message naming the missing value. In hybrid the key is
+  the same consent as `operationalTelemetry`; dedicated ignores it. With the key
+  unset, nothing renders differently.
+
 ## [v4.12.3] — 2026-12-14
 
 ### Fixed
