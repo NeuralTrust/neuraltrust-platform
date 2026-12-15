@@ -1,0 +1,6 @@
+apiVersion: v2
+name: trustlens
+description: TrustLens hybrid Data Plane — the inventory sync worker and the model scan files plane, next to the customer's providers. Hybrid only, opt-in with global.products.trustlens.
+type: application
+version: 0.1.0
+appVersion: "v1.0.0"

@@ -4,6 +4,24 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Added
+
+- **TrustLens hybrid Data Plane (`global.products.trustlens`).** A new
+  `trustlens` subchart, opt-in and hybrid only, runs the TrustLens inventory
+  sync worker and the model scan files plane. The files plane downloads the
+  model files TrustScan scans into a BlobStore you own (an S3-compatible
+  bucket, or a ReadWriteMany volume the chart can create) and frees them when
+  TrustScan closes the scan. Integration credentials arrive sealed to a key
+  the Data Plane generates on first start and keeps in the
+  `trustlens-sealing-key` Secret. The first key is trusted on first use; a
+  later one (a lost Secret, a new instance) gets no credentials until a
+  console user approves it. The pods may only get and update that one Secret,
+  it is kept on uninstall, and the Data Plane never receives the Control Plane's
+  `ENCRYPTION_KEYSET`. You supply the config-sync token, the sensitive and
+  operational Postgres DSNs and the usage collector's TLS Secret; the render
+  fails, naming the value, when one is missing. Releases that do not set the
+  flag render exactly as before.
+
 ## [v4.12.1] — 2026-12-14
 
 ### Changed

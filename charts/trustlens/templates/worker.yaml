@@ -1,0 +1,112 @@
+{{- if eq (include "trustlens.enabled" .) "true" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.worker.name }}
+  labels:
+    {{- include "trustlens.labels" . | nindent 4 }}
+    app.kubernetes.io/component: worker
+spec:
+  replicas: {{ .Values.worker.replicas }}
+  selector:
+    matchLabels:
+      {{- include "trustlens.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: worker
+  template:
+    metadata:
+      labels:
+        {{- include "trustlens.labels" . | nindent 8 }}
+        app.kubernetes.io/component: worker
+        {{- with include "neuraltrust-platform.podLabels" (dict "ctx" . "local" .Values.podLabels) }}
+        {{- . | nindent 8 }}
+        {{- end }}
+      annotations:
+        checksum/env: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- if eq (include "neuraltrust-platform.v2.hybridRedis.chartManagedSecret" .) "true" }}
+        checksum/redis-secrets: {{ include "neuraltrust-platform.v2.hybridRedis.secretChecksum" . | sha256sum }}
+        {{- end }}
+        {{- with include "neuraltrust-platform.podAnnotations" (dict "ctx" . "local" .Values.podAnnotations "managed" (list "checksum/env" "checksum/redis-secrets")) }}
+        {{- . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "trustlens.serviceAccountName" . }}
+      {{- include "trustlens.imagePullSecrets" . | nindent 6 }}
+      {{- include "trustlens.podSecurityContext" . | nindent 6 }}
+      terminationGracePeriodSeconds: {{ .Values.worker.terminationGracePeriodSeconds }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: config-lkg
+          emptyDir: {}
+        - name: collector-tls
+          secret:
+            secretName: {{ .Values.worker.collector.tlsSecretName | quote }}
+        {{- include "neuraltrust-platform.customCaCert.volume" . | nindent 8 }}
+        {{- include "neuraltrust-platform.redis.caVolume" . | nindent 8 }}
+      containers:
+        - name: worker
+          image: {{ include "trustlens.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: {{ toJson .Values.worker.args }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "trustlens.envConfigMap" . }}
+            - secretRef:
+                name: {{ include "neuraltrust-platform.v2.hybridRedis.secretName" . | quote }}
+          env:
+            {{- include "trustlens.secretEnv" . | nindent 12 }}
+            {{- include "neuraltrust-platform.hybridRedisTlsEnv" . | nindent 12 }}
+            {{- include "neuraltrust-platform.redis.cloudEnv" (dict "ctx" . "skip" .Values.worker.extraEnv) | nindent 12 }}
+            {{- include "neuraltrust-platform.proxy-env" (dict "ctx" . "skip" .Values.worker.extraEnv) | nindent 12 }}
+            {{- include "neuraltrust-platform.customCaCert.env" (dict "runtime" "go" "ctx" . "skip" .Values.worker.extraEnv) | nindent 12 }}
+            {{- with .Values.worker.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: events
+              containerPort: {{ .Values.worker.collector.port }}
+          {{- include "trustlens.containerSecurityContext" . | nindent 10 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: config-lkg
+              mountPath: /var/lib/trustlens/config
+            - name: collector-tls
+              mountPath: /etc/trustlens/collector-tls
+              readOnly: true
+            {{- include "neuraltrust-platform.customCaCert.volumeMount" . | nindent 12 }}
+            {{- include "neuraltrust-platform.redis.caVolumeMount" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.worker.resources | nindent 12 }}
+          startupProbe:
+            tcpSocket:
+              port: events
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket:
+              port: events
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: events
+            periodSeconds: 20
+            failureThreshold: 6
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.worker.name }}
+  labels:
+    {{- include "trustlens.labels" . | nindent 4 }}
+    app.kubernetes.io/component: worker
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "trustlens.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: worker
+  ports:
+    - name: events
+      port: {{ .Values.worker.collector.port }}
+      targetPort: events
+{{- end }}

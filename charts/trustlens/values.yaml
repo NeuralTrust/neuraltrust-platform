@@ -1,0 +1,140 @@
+# TrustLens subchart: the hybrid Data Plane only. It renders when the release
+# runs in hybrid mode and global.products.trustlens is true; the Control Plane
+# runs at NeuralTrust. Nothing here carries the Control Plane's
+# ENCRYPTION_KEYSET: the Data Plane opens integration credentials with its own
+# sealing key, which never leaves this namespace.
+nameOverride: ""
+fullnameOverride: "trustlens"
+securityHardening: true
+image:
+  repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/trustlens
+  # Empty ⇒ the chart's appVersion. The model scan files plane needs a TrustLens
+  # release that serves it on a Data Plane.
+  tag: ""
+  pullPolicy: IfNotPresent
+# imagePullSecrets: unset → global.imagePullSecrets → gcr-secret; "" → global
+# only; "none" suppresses. Accepts a name or a list of names / {name:} maps.
+serviceAccount:
+  create: true
+  name: "trustlens"
+  annotations: {}
+podLabels: {}
+podAnnotations: {}
+
+# Control Plane connection (config-sync over HTTPS). The Data Plane pulls its
+# config snapshot and commands from it and writes its inventory through it.
+configSync:
+  # The Control Plane's TrustLens config-sync URL, e.g.
+  # https://trustlens-configsync.neuraltrust.ai. Required.
+  endpoint: ""
+  # TLS server name when it differs from the endpoint's host. Empty ⇒ the host.
+  serverName: ""
+  # Secret holding the config-sync token NeuralTrust issued for this team
+  # (tenant_id = team id, product = trustlens) and the key that encrypts the
+  # last-known-good snapshot on disk. Required: the chart never creates it.
+  existingSecret:
+    name: ""
+    tokenKey: "CONFIG_SYNC_TOKEN"
+    lkgKey: "CONFIG_SYNC_LKG_KEY"
+
+# The Data Plane's private X25519 sealing key. The chart creates an empty
+# Secret the pods may get and update; the first start writes the key into it
+# and registers its public half with the Control Plane, which seals every
+# credential of the snapshot to it. The first key is trusted on first use. The
+# Secret is kept on uninstall (helm.sh/resource-policy: keep): a new key needs
+# approval in the console before the Data Plane gets credentials again.
+sealingKey:
+  # Empty ⇒ "<fullname>-sealing-key".
+  secretName: ""
+
+# The customer's sensitive Postgres, the one TrustGate and TrustGuard write
+# to and the DataAgent reads: resource attributes and usage. A Secret holding
+# its DSN. The login needs CREATE on schema public. Required.
+sensitivePostgres:
+  existingSecret:
+    name: ""
+    key: "SENSIBLE_PG_DSN"
+
+# The Data Plane's operational Postgres: schedule, locks, River's jobs and the
+# model scan state. One empty database for this team only, never the
+# sensitive one. A Secret holding its DSN. Required: the files plane runs on it.
+operationalPostgres:
+  existingSecret:
+    name: ""
+    key: "DATA_PLANE_PG_DSN"
+
+# Redis comes from the release's shared hybrid Redis (redis-secrets,
+# global.redis.*, its CA and cluster settings): usage correlation and the scan
+# requests TrustScan reads.
+redis:
+  # Prefix of every key, so this Data Plane can share the customer's Redis.
+  keyScope: "trustlens:"
+  # Empty ⇒ global.redis.tls. Use the quoted "false" to opt out of a global
+  # true: a boolean false inherits.
+  tls: ""
+
+# The inventory sync worker.
+worker:
+  name: "trustlens-worker"
+  replicas: 1
+  args: ["worker"]
+  # The usage events endpoint producers post to with their collector keys.
+  # TLS is required outside local: a Secret of type kubernetes.io/tls.
+  collector:
+    port: 8080
+    tlsSecretName: ""
+  # Running syncs drain for 90 s on shutdown before they are cancelled.
+  terminationGracePeriodSeconds: 120
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+  extraEnv: []
+
+# The model scan files plane: polls the integrations' models, downloads the
+# files TrustScan scans into the BlobStore and applies TrustScan's closures.
+files:
+  enabled: true
+  name: "trustlens-files"
+  replicas: 1
+  args: ["files"]
+  port: 8082
+  # Downloads drain on shutdown; a slice that does not end in time resumes.
+  terminationGracePeriodSeconds: 120
+  # GOMEMLIMIT, in bytes or with a Go suffix (e.g. 3GiB). Keep it near the
+  # container's memory limit, above what the downloads may hold.
+  goMemLimit: "3GiB"
+  resources:
+    requests:
+      cpu: 500m
+      memory: 2Gi
+    limits:
+      memory: 4Gi
+  # Bytes on the BlobStore at once: the global cap and this team's.
+  quota:
+    globalBytes: "500GiB"
+    teamBytes: "500GiB"
+  extraEnv: []
+
+# Where the files plane keeps downloaded model files until TrustScan closes
+# them. driver: s3 (any S3-compatible store) or filesystem (an RWX volume).
+blobStore:
+  driver: "filesystem"
+  s3:
+    bucket: ""
+    endpoint: ""      # Empty ⇒ AWS. An http(s) URL for MinIO or GCS interop.
+    region: ""
+    prefix: ""
+    pathStyle: false
+    auth: "aws"       # aws (AWS_* from awsSecretName, or web identity) or google
+    # Secret with AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY; empty ⇒ the
+    # pod's own identity (IRSA, Workload Identity).
+    awsSecretName: ""
+  filesystem:
+    mountPath: "/var/lib/trustlens/blobs"
+    # An existing ReadWriteMany claim; empty ⇒ the chart creates one.
+    existingClaim: ""
+    size: "500Gi"
+    storageClassName: ""

@@ -38,8 +38,11 @@ dependencies:
 - name: firewall
   repository: file://./charts/firewall
   version: 2.2.12
+- name: trustlens
+  repository: file://./charts/trustlens
+  version: 0.1.0
 - name: watchdog
   repository: file://./charts/watchdog
   version: 0.3.40
-digest: sha256:b17020bfa1ff2cfaad849d7f71d2a44e350d50e0aabae5d7e5c33703c74481e6
-generated: "2026-12-14T12:59:23.881881+01:00"
+digest: sha256:d1e228e7c146108c75388a1c70d0867f1c0e314b7b98ee17e9cbf265add2d0ac
+generated: "2026-12-14T16:38:29.700512+01:00"
