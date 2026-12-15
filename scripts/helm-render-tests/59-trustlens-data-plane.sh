@@ -48,6 +48,8 @@ assert_contains "$out59" 'resourceNames: \["trustlens-sealing-key"\]' "trustlens
 assert_contains "$out59" 'verbs: \["get", "update"\]' "trustlens: get and update only, no create"
 assert_resource_count "$out59" PersistentVolumeClaim trustlens-blobs 1 "trustlens: filesystem BlobStore claim"
 assert_contains "$out59" 'terminationGracePeriodSeconds: 120' "trustlens: running work drains on shutdown"
+assert_not_contains "$out59" 'keda\.sh' "trustlens: no KEDA resources, customer clusters may not have KEDA (see AGENTS.md)"
+assert_not_contains "$out59" 'kind: HorizontalPodAutoscaler' "trustlens: fixed replicas, no HPA by default (see AGENTS.md)"
 
 blue "==> Scenario 59b: S3 BlobStore without a claim"
 out59s3="$TMP/scenario-trustlens-s3.yaml"
