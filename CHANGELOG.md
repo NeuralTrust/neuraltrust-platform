@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.13.0] — 2026-12-15
+
 ### Added
 
 - **Support telemetry for external and saas installs
