@@ -103,7 +103,6 @@ jobs:
     permissions:
       contents: write
       id-token: write
-      pull-requests: write
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -639,10 +638,23 @@ jobs:
             echo '```' >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      # A PR opened with github.token does not trigger CI, so its required
+      # checks would never run. An App token does.
+      - name: GitHub token for the PR
+        if: steps.update.outputs.no_changes != 'true' && steps.diff.outputs.has_changes == 'true'
+        id: gh-token
+        uses: NeuralTrust/workflows/.github/actions/ci-token@main
+        with:
+          app_id: ${{ secrets.DEPLOY_APP_ID }}
+          private_key: ${{ secrets.DEPLOY_APP_PRIVATE_KEY }}
+          permission_contents: read
+          permission_pull_requests: write
+          purpose: image bump PR
+
       - name: Create Pull Request
         if: steps.update.outputs.no_changes != 'true' && steps.diff.outputs.has_changes == 'true'
         env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.gh-token.outputs.token }}
         run: |
           BRANCH="chore/bump-images-$(date +%Y%m%d-%H%M%S)"
 

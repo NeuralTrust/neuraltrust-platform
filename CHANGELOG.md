@@ -22,6 +22,68 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
   the same consent as `operationalTelemetry`; dedicated ignores it. With the key
   unset, nothing renders differently.
 
+## [v4.12.3] — 2026-12-14
+
+### Fixed
+
+- **Hybrid support telemetry checks the sending service and every label
+  value, as the published allowlist says.** With
+  `global.observability.operationalTelemetry: true`, the egress collector now
+  forwards the allowlisted metrics only from TrustGate and TrustGuard
+  (`watchdog.up` only from the watchdog). Other services in the data plane
+  emit `http.server.request.duration` and `nt.service.uptime` too, with their
+  own routes, and are dropped. Each datapoint attribute value must match a
+  fixed shape (a known method, status, outcome or route template), and leaves
+  as `other` when it does not, so a raw request path never leaves the
+  cluster. A `service.version` that is not a release string, and a
+  `service.instance.id` that is not a string, are removed. Nothing changes
+  unless operational telemetry is on; then the egress collector restarts once
+  on upgrade.
+
+## [v4.12.2] — 2026-12-14
+
+### Fixed
+
+- **In-cluster ClickHouse no longer fills its volume with its own logs.**
+  ClickHouse's diagnostic tables (`system.query_log`, `system.metric_log`,
+  `system.text_log` and the rest) had no expiry and grew until the disk was
+  full, after which DataCore could no longer run its migrations. Kept logs now
+  expire after 7 days (`clickhouse.systemLogs.ttlDays`), and the noisiest ones
+  (`trace_log`, `text_log`, `opentelemetry_span_log`,
+  `processors_profile_log`, `query_metric_log`, `query_thread_log`) are turned
+  off (`clickhouse.systemLogs.disabled`). `clickhouse-0` restarts once on
+  upgrade, and again whenever its configuration changes. Set
+  `clickhouse.systemLogs.enabled: false` to keep ClickHouse's defaults.
+  Managed ClickHouse is not affected.
+
+  The chart never drops tables. On an existing install, ClickHouse keeps the
+  log tables it had before the upgrade (renamed `system.<name>_0`) and the
+  tables of the logs now turned off, with their data. To get that space back,
+  drop them as described in README-EXTERNAL.md, "ClickHouse system logs".
+
+### Docs
+
+- **Sizing the in-cluster ClickHouse volume.** README-EXTERNAL.md now explains
+  that the 50Gi default is for evaluation, how to size production from
+  measured daily growth, and how to grow the volume of an existing install,
+  which the chart cannot do because a StatefulSet's volume size is fixed.
+- **Running in an Istio mesh.** Validated with Istio 1.32 on Kubernetes 1.34,
+  STRICT mutual TLS, with and without the Istio CNI plugin. Native sidecars are
+  the supported mode, set mesh-wide or per pod with
+  `global.podAnnotations: {sidecar.istio.io/nativeSidecar: "true"}`; the chart's
+  Jobs then need no opt-out. Classic sidecars are not supported, because
+  migrations and database waits run in init containers. docs/pod-metadata.md
+  covers the settings, outbound rules for the hosted Firewall and the expected
+  `istioctl analyze` output.
+
+### Added
+
+- **`clickhouse.extraConfig`** takes raw ClickHouse server configuration for
+  the in-cluster ClickHouse. It is mounted last in `config.d`, so it can
+  override the chart's own settings.
+
+## [v4.12.1] — 2026-12-14
+
 ### Changed
 
 - **Hybrid sends NeuralTrust only allowlisted health metrics, and no traces.**
@@ -58,6 +120,48 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
   render with the value set now fails with a message naming it; unset it before
   upgrading. `watchdog.telemetry.otlp.endpoint` still overrides the default in
   every mode.
+
+## [v4.12.0] — 2026-12-14
+
+### Added
+
+- **DataBridge metrics with operational telemetry (saas).** With
+  `global.observability.operationalTelemetry: true`, DataBridge now pushes its
+  own metrics over OTLP: connected DataAgents, disconnects by reason,
+  send-buffer saturation, query and peer-forward latency, and
+  `nt.service.uptime`. They go where the other control-plane services send
+  theirs: `global.observability.collector.endpoint` when set, else the
+  in-release `clickstack-collector`, with its token. Off by default; installs
+  that have not opted in render an unchanged DataBridge and its pods do not
+  roll. Takes effect with a DataBridge image that includes the exporter; older
+  images ignore the new keys.
+
+## [v4.11.1] — 2026-12-13
+
+### Fixed
+
+- **The hybrid egress Service name can be overridden with the documented key.**
+  `values.yaml` documented `global.clickstack.egress.nameOverride`, but the chart
+  only read `fullnameOverride`, so setting the documented key changed nothing.
+  `values.yaml` now documents `fullnameOverride`, and `nameOverride` is read as
+  a fallback, so a value already set takes effect on upgrade: the Service, its
+  `-config` ConfigMap and every OTLP endpoint and `NO_PROXY` entry that points
+  at it are renamed. With neither key set, nothing changes.
+
+## [v4.11.0] — 2026-12-13
+
+### Added
+
+- **`trustguard.config.trustgateMcpHosts`** tells TrustGuard the hosts TrustGate
+  serves MCP on, as `TRUSTGUARD_V2_TRUSTGATE_MCP_HOSTS`. With them TrustGuard
+  places an agent hook's MCP call through TrustGate on its server (Gmail,
+  Linear, ...), so Controls scoped to a server act at the hook as well as in
+  TrustGate. Left empty, TrustGuard reads TrustGate's own `MCP_BASE_DOMAIN`
+  from `agentgateway-env-vars` when this release installs TrustGate, so an
+  overridden `agentgateway.config.mcpBaseDomain` is followed too; restart
+  TrustGuard after changing only that value. Set it yourself when TrustGate
+  runs elsewhere or also serves extra MCP base domains. Unset, TrustGuard warns
+  at start; TrustGuard images without the setting ignore it.
 
 ## [v4.10.4] — 2026-12-10
 

@@ -1,0 +1,34 @@
+{
+  "metrics": [
+    "agentgateway.request.outcome_total",
+    "http.server.request.duration",
+    "nt.service.uptime",
+    "trustguard.evaluate.duration",
+    "trustguard.evaluate.requests",
+    "watchdog.up"
+  ],
+  "services": [
+    "trustgate",
+    "trustguard"
+  ],
+  "pointAttributes": [
+    "effectiveOutcome",
+    "engine",
+    "http.request.method",
+    "http.response.status_class",
+    "http.response.status_code",
+    "http.route",
+    "operation",
+    "outcome",
+    "plane",
+    "route",
+    "status"
+  ],
+  "resourceAttributes": [
+    "nt.deployment_mode",
+    "nt.support_sender",
+    "service.instance.id",
+    "service.name",
+    "service.version"
+  ]
+}

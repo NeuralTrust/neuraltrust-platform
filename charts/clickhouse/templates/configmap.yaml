@@ -14,4 +14,12 @@ data:
       </logger>
       <listen_host>{{ .Values.listenHost | default "::" }}</listen_host>
     </clickhouse>
+  {{- if include "clickhouse.systemLogs.enabled" . }}
+  system-logs.xml: |
+    {{- include "clickhouse.systemLogs.xml" . | nindent 4 }}
+  {{- end }}
+  {{- with .Values.extraConfig }}
+  extra.xml: |
+    {{- . | trim | nindent 4 }}
+  {{- end }}
 {{- end }}

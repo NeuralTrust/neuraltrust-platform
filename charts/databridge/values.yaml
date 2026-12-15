@@ -7,6 +7,10 @@
 #   northbound :50051 — DataCore calls IN to run a query across those agents.
 #                       Cluster-internal only.
 # DataBridge itself is stateless: it routes, it does not store.
+#
+# Its own metrics (connections, disconnects, send buffers, query latency) are
+# operational telemetry: exported over OTLP only when
+# global.observability.operationalTelemetry is true. See docs/observability.md.
 nameOverride: ""
 # Pinned: DataCore addresses the northbound Service by name, and a
 # release-prefixed name would silently stop matching.

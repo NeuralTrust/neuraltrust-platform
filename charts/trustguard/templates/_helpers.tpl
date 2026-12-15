@@ -236,3 +236,41 @@ on an ambiguous or unstorable configuration.
       key: {{ $es.key | default "FIREWALL_JWT" | quote }}
 {{- end -}}
 {{- end }}
+
+{{/*
+The hosts TrustGate serves MCP on as config.trustgateMcpHosts sets them (a
+comma-separated string or a list), as one comma-separated string; empty when
+unset.
+*/}}
+{{- define "trustguard.trustgateMcpHosts" -}}
+{{- $hosts := .Values.config.trustgateMcpHosts | default "" -}}
+{{- if kindIs "slice" $hosts }}{{- $hosts = join "," $hosts }}{{- end -}}
+{{- $hosts | toString | trim -}}
+{{- end }}
+
+{{/*
+TRUSTGUARD_V2_TRUSTGATE_MCP_HOSTS for a release that installs TrustGate and
+sets no config.trustgateMcpHosts: TrustGate's own MCP_BASE_DOMAIN, read from
+agentgateway-env-vars when the pod starts. That is agentgateway.config.mcpBaseDomain
+or its default mcp.<global.domain>, values this subchart cannot read itself.
+Optional, so a missing ConfigMap leaves the setting unset instead of stopping
+the pod. Nothing otherwise: an explicit value arrives through trustguard-env-vars,
+and with none TrustGuard warns at start.
+Takes (dict "ctx" . "skip" <extraEnv list>): a name the operator already sets in
+the container's extraEnv is skipped, since a duplicate `name:` in one env list
+fails `helm upgrade`.
+*/}}
+{{- define "trustguard.trustgateMcpHostsEnv" -}}
+{{- $ctx := .ctx -}}
+{{- $skip := list -}}
+{{- range (default list .skip) }}{{- if .name }}{{- $skip = append $skip .name }}{{- end }}{{- end -}}
+{{- $withTrustGate := eq (include "neuraltrust-platform.product.enabled" (dict "ctx" $ctx "product" "trustgate")) "true" -}}
+{{- if and $withTrustGate (not (include "trustguard.trustgateMcpHosts" $ctx)) (not (has "TRUSTGUARD_V2_TRUSTGATE_MCP_HOSTS" $skip)) }}
+- name: TRUSTGUARD_V2_TRUSTGATE_MCP_HOSTS
+  valueFrom:
+    configMapKeyRef:
+      name: agentgateway-env-vars
+      key: MCP_BASE_DOMAIN
+      optional: true
+{{- end }}
+{{- end }}

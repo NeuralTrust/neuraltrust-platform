@@ -411,8 +411,111 @@ shared ClickHouse credential; point their `clickhouse.existingSecret` at your
 secret when using a managed cluster. Complete pattern:
 `[values-managed-datastores.yaml.example](./values-managed-datastores.yaml.example)`.
 
+### Sizing the ClickHouse volume
+
 In-cluster ClickHouse defaults to a 50 GiB volume with a ~4 GiB memory request.
-Size the volume for your retention window before first install.
+50 GiB suits evaluation and light traffic, not production.
+
+> [!WARNING]
+> Set `clickhouse.persistence.size` before the first install. Kubernetes does
+> not let a StatefulSet's volume size change, so changing the value later makes
+> `helm upgrade` (and an Argo CD or Flux sync) fail. Growing an existing volume
+> takes the manual steps below.
+
+For production, size the volume from your own traffic:
+
+1. Run the platform under representative traffic, and record the data size
+   once a day for a few days. The difference between days is your daily
+   growth:
+
+   ```sql
+   SELECT database, formatReadableSize(sum(bytes_on_disk)) AS size
+   FROM system.parts
+   WHERE active
+   GROUP BY database ORDER BY sum(bytes_on_disk) DESC;
+   ```
+
+2. Multiply the daily growth by the number of days you keep data, and at
+   least double it: merges and analytics queries need free space, and ClickHouse
+   stops writing when the disk fills.
+3. Use a StorageClass with `allowVolumeExpansion: true`, so the volume can grow
+   later without moving data.
+
+```yaml
+clickhouse:
+  persistence:
+    size: 200Gi
+    storageClass: "<expandable-storage-class>"
+```
+
+To grow the volume of an existing install, on a StorageClass that allows
+expansion:
+
+```bash
+# 1. Grow the claim itself.
+kubectl -n <namespace> patch pvc data-clickhouse-0 \
+  -p '{"spec":{"resources":{"requests":{"storage":"200Gi"}}}}'
+# 2. Remove the StatefulSet object but keep its pod and volume running.
+kubectl -n <namespace> delete statefulset clickhouse --cascade=orphan
+# 3. Upgrade with the new size, which recreates the StatefulSet.
+helm upgrade <release> <chart> -n <namespace> -f <values> \
+  --set clickhouse.persistence.size=200Gi
+```
+
+Then put the new size in your values file, so later upgrades keep it.
+
+### ClickHouse system logs
+
+ClickHouse records its own activity in `system.*_log` tables. The chart keeps
+those logs for 7 days and turns off the noisiest ones:
+
+```yaml
+clickhouse:
+  systemLogs:
+    ttlDays: 7          # how long kept logs stay
+    disabled:           # logs ClickHouse does not write at all
+      - trace_log
+      - text_log
+      - opentelemetry_span_log
+      - processors_profile_log
+      - query_metric_log
+      - query_thread_log
+```
+
+`clickhouse.systemLogs.enabled: false` restores ClickHouse's defaults, where
+every log is on and nothing expires. `clickhouse.extraConfig` takes any other
+server setting as a `<clickhouse>` XML document.
+
+The chart never drops tables. When these settings change, ClickHouse renames
+the previous table (`system.query_log` becomes `system.query_log_0`) and keeps
+its data, and it keeps the table of a log that was turned off. To get that
+space back after an upgrade or a change, list what is left:
+
+```sql
+SELECT name, formatReadableSize(total_bytes) AS size
+FROM system.tables
+WHERE database = 'system' AND engine LIKE '%MergeTree'
+  AND (match(name, '_log_[0-9]+$') OR name IN ('trace_log', 'text_log',
+       'opentelemetry_span_log', 'processors_profile_log', 'query_metric_log',
+       'query_thread_log'))
+ORDER BY total_bytes DESC;
+```
+
+and drop each one you no longer need:
+
+```bash
+kubectl -n <namespace> exec clickhouse-0 -c clickhouse -- \
+  clickhouse-client --query "DROP TABLE system.query_log_0 SYNC"
+```
+
+## Service mesh
+
+The platform runs in an Istio mesh with STRICT mutual TLS when the mesh uses
+native sidecars (Kubernetes 1.29 or later). Classic sidecars are not supported:
+pods that migrate or wait for a database in an init container stay in `Init`,
+and Jobs never finish. Settings, outbound rules for the hosted Firewall, and
+what `istioctl analyze` reports:
+[docs/pod-metadata.md](./docs/pod-metadata.md#service-mesh-istio).
 
 ## Air-gapped and disconnected clusters
 

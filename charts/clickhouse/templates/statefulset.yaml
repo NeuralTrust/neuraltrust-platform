@@ -18,10 +18,13 @@ spec:
         {{- with include "neuraltrust-platform.podLabels" (dict "ctx" . "local" .Values.podLabels "identity" false) }}
         {{- . | nindent 8 }}
         {{- end }}
-      {{- with include "neuraltrust-platform.podAnnotations" (dict "ctx" . "local" .Values.podAnnotations) }}
       annotations:
+        {{- /* config.d files are subPath mounts, which never see ConfigMap updates:
+               roll the pod when the server configuration changes. */}}
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- with include "neuraltrust-platform.podAnnotations" (dict "ctx" . "local" .Values.podAnnotations) }}
         {{- . | nindent 8 }}
-      {{- end }}
+        {{- end }}
     spec:
       {{- /* AUT-427: was inlined and additive (local + global concatenated), which
              broke two ways. A list-of-{name:} global -- an accepted shape in every
@@ -100,6 +103,16 @@ spec:
             - name: config
               mountPath: /etc/clickhouse-server/config.d/logging.xml
               subPath: logging.xml
+            {{- if include "clickhouse.systemLogs.enabled" . }}
+            - name: config
+              mountPath: /etc/clickhouse-server/config.d/system-logs.xml
+              subPath: system-logs.xml
+            {{- end }}
+            {{- if .Values.extraConfig }}
+            - name: config
+              mountPath: /etc/clickhouse-server/config.d/zz-extra.xml
+              subPath: extra.xml
+            {{- end }}
             - name: tmp
               mountPath: /tmp
             - name: users-d

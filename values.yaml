@@ -165,7 +165,9 @@ global:
     protocol: ""
     insecure: false
     egress:
-      nameOverride: "" # ClusterIP Service name (default clickstack-egress-collector)
+      # ClusterIP Service name (default clickstack-egress-collector). Products,
+      # watchdog and NO_PROXY follow it. nameOverride is read as a fallback.
+      fullnameOverride: ""
       clientId: "otlp-egress" # non-secret oauth2client placeholder
       clientSecret: "unused" # non-secret oauth2client placeholder (broker ignores it)
       endpoint: "" # OTLP/HTTP base; default https://telemetry.neuraltrust.ai
@@ -871,6 +873,10 @@ clickhouse:
     database: "neuraltrust"
   persistence:
     enabled: true
+    # Set before the first install: Kubernetes does not let a StatefulSet's
+    # volume size change afterwards, so a later change fails the upgrade.
+    # 50Gi suits evaluation; size production from README-EXTERNAL.md
+    # ("Sizing the ClickHouse volume").
     size: 50Gi
     storageClass: ""
   nodeSelector: {}
@@ -885,6 +891,26 @@ clickhouse:
       cpu: 4
   logLevel: "fatal"
   listenHost: "::"
+  # Retention for ClickHouse's own diagnostic tables (system.query_log,
+  # system.metric_log, ...). Without it they grow until the volume is full.
+  # Kept logs are deleted after ttlDays; the noisiest ones are turned off.
+  # Changing this restarts clickhouse-0. ClickHouse keeps the tables it had
+  # before a change (as system.<name>_0, ...) and the tables of logs turned off:
+  # drop them yourself (README-EXTERNAL.md, "ClickHouse system logs").
+  # enabled: false keeps ClickHouse's defaults: every log on, no expiry.
+  systemLogs:
+    enabled: true
+    ttlDays: 7
+    disabled:
+      - trace_log
+      - text_log
+      - opentelemetry_span_log
+      - processors_profile_log
+      - query_metric_log
+      - query_thread_log
+  # Raw server configuration, mounted as config.d/zz-extra.xml. One <clickhouse>
+  # document; it loads after the chart's files, so it can override them.
+  extraConfig: ""
   backup:
     enabled: false
     schedule: "0 2 * * *"
@@ -968,7 +994,7 @@ control-plane-api:
         replicas: 2
         image:
           repository: "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/control-plane-api"
-          tag: "v1.33.0"
+          tag: "v1.34.0"
           pullPolicy: IfNotPresent
         config:
           controlPlaneApiUrl: ""
@@ -1028,7 +1054,7 @@ control-plane-app:
         replicas: 2
         image:
           repository: "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/app"
-          tag: "v3.15.5"
+          tag: "v3.15.6"
           pullPolicy: IfNotPresent
         config:
           nodeEnv: production
@@ -1105,7 +1131,7 @@ control-plane-app:
 # stays agentgateway for now; K8s names stay agentgateway-*.
 agentgateway:
   image:
-    tag: "v1.6.0"
+    tag: "v1.6.1"
   # Empty host/port/sslMode/username/tls inherit from global.postgresql /
   # global.redis, then fall back to the in-cluster Services. Set them here only
   # to point this one service somewhere else.
@@ -1133,7 +1159,7 @@ agentgateway:
 # TrustGuard: control-plane + data-plane (/v1/evaluate).
 trustguard:
   image:
-    tag: "v1.11.3"
+    tag: "v1.12.0"
   # Empty host/port/sslMode/username/tls inherit — see the agentgateway note.
   database:
     sslMode: ""
@@ -1366,7 +1392,7 @@ data-plane-api:
               resources: {}
         image:
           repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/data-plane-api
-          tag: v1.64.0
+          tag: v1.65.1
           pullPolicy: IfNotPresent
         accessMode: ReadWriteOnce
         storage: 10Gi
@@ -1479,7 +1505,7 @@ firewall:
       replicas: 2
       image:
         repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu
-        tag: "v2.60.3"
+        tag: "v2.60.5"
         pullPolicy: IfNotPresent
       resources:
         requests:
@@ -1509,7 +1535,7 @@ firewall:
       image:
         repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu
         # Keep in lockstep with gateway.image.tag.
-        tag: "v2.60.3"
+        tag: "v2.60.5"
         pullPolicy: IfNotPresent
       replicas: 1
       resources:

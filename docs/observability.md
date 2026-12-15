@@ -40,7 +40,9 @@ The sidecar's destination is `https://telemetry.<domain>` where `<domain>` is
 `global.controlPlane.domain` when set, otherwise the NeuralTrust host for
 `global.saasRegion` (`telemetry.neuraltrust.ai` / `telemetry.us.neuraltrust.ai`).
 Override a single install with `global.clickstack.egress.endpoint` or
-`global.controlPlane.telemetryUrl`.
+`global.controlPlane.telemetryUrl`. To rename the local Service, set
+`global.clickstack.egress.fullnameOverride` (`nameOverride` is read as a
+fallback); the products' and watchdog's OTLP endpoints and `NO_PROXY` follow it.
 
 Watchdog follows the same topology with a **signal-neutral** `:4318` base
 (products use a `/v1/logs` URL because their SDK uses `WithEndpointURL`). In
@@ -58,8 +60,8 @@ and the render fails if one is set.
 ## Operational telemetry (opt-in)
 
 `global.observability.operationalTelemetry` (default `false`) controls
-AgentGateway's and TrustGuard's **own** traces and metrics: server spans,
-request rate, errors and latency. This is separate from product telemetry
+AgentGateway's and TrustGuard's **own** traces and metrics (server spans,
+request rate, errors and latency), and in saas mode DataBridge's own metrics. This is separate from product telemetry
 above, which is always on in hybrid. Neither signal carries prompt or response
 payloads.
 
@@ -67,6 +69,7 @@ payloads.
 |---|---|
 | hybrid | NeuralTrust, through `clickstack-egress-collector` with the enrolment credentials |
 | external | the in-release `clickstack-collector`; it stays in your environment |
+| saas | as external; DataBridge also honours `global.observability.collector.endpoint` |
 
 It is off by default because in hybrid it leaves your cluster. We recommend
 turning it on: it lets NeuralTrust support see your gateway's error rate and
@@ -82,7 +85,7 @@ helm upgrade <release> <chart> --reuse-values \
 ntctl upgrade --operational-telemetry=true --version <installed version>   # or false
 ```
 
-Only the AgentGateway and TrustGuard pods roll.
+Only the AgentGateway and TrustGuard pods roll, plus DataBridge in saas mode.
 
 What renders when it is on:
 
@@ -97,6 +100,14 @@ What renders when it is on:
   (`clickstack-egress-collector.<ns>.svc.cluster.local:4318`; the SDK appends
   the signal path). External TrustGuard already exports these to the in-release
   collector, independently of this key.
+- **DataBridge** (saas only) sets `OTEL_METRICS_ENABLED` and the base
+  `OTEL_EXPORTER_OTLP_ENDPOINT` (the SDK appends `/v1/metrics`) in
+  `databridge-config`: `global.observability.collector.endpoint` when set, else
+  the in-release `clickstack-collector`, with `OTEL_EXPORTER_OTLP_HEADERS` from
+  `clickstack-collector-secrets`. It pushes connection, disconnect,
+  send-buffer, query and peer-forward series and `nt.service.uptime`. With
+  `collector.autoDiscover: false` and no endpoint, nothing renders. DataBridge
+  images that predate the exporter ignore both keys.
 
 ## Support telemetry (opt-in)
 
