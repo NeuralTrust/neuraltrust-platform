@@ -211,10 +211,11 @@ global:
   preserveExistingSecrets: false
   # A hook Job creates every generated credential in the cluster once, into
   # `platform-secrets`, so `helm template` (ArgoCD, Flux) can never rotate one.
-  # auto: on for external and saas, except a `helm upgrade` of a release that
-  # predates it, which keeps working as before; true opts that one in (adopting
-  # the live values), and is how a hybrid install turns it on (set it under
-  # ArgoCD; the Job runs the control-plane app image); false turns it off.
+  # auto: on for external, saas and dedicated, except a `helm upgrade` of a
+  # release that predates it, which keeps working as before; true opts that one
+  # in (adopting the live values), and is how a hybrid install turns it on (set
+  # it under ArgoCD; the Job runs the control-plane app image); false turns it
+  # off.
   # See SECRETS.md.
   secrets:
     generator:

@@ -136,6 +136,26 @@ assert_contains "$out36" 'name: "?trustgate-abc-credentials"?'$'\n''            
 assert_contains "$out36" 'REDIS_HOST: "?MTAuMC4wLjU="?' \
   "dedicated: Redis points at the cluster's Redis"
 
+# Secrets generator (AUT-1199). `auto` runs it for dedicated as for external and
+# saas: the plane runs next to its control plane, whose app image the Job uses.
+# Two `helm template` renders must then be identical, or a controller or Argo CD
+# that renders the plane would rotate its credentials. `false` (DEDICATED_ARGS,
+# as values-dedicated.yaml.example) keeps render-time generation.
+assert_not_contains "$out36" 'component: secrets-generator' \
+  "dedicated: generator.enabled=false renders no generator Job"
+out36_gen1="$TMP/scenario-dedicated-generator-1.yaml"
+out36_gen2="$TMP/scenario-dedicated-generator-2.yaml"
+render_dedicated "$out36_gen1" --set global.secrets.generator.enabled=auto
+render_dedicated "$out36_gen2" --set global.secrets.generator.enabled=auto
+assert_contains "$out36_gen1" 'component: secrets-generator' \
+  "dedicated: generator.enabled=auto renders the generator Job"
+if ! cmp -s "$out36_gen1" "$out36_gen2"; then
+  red "FAIL: dedicated: two renders with the generator on differ, so a re-render would rotate these:"
+  diff "$out36_gen1" "$out36_gen2" | grep '^<' | head -10
+  exit 1
+fi
+green "ok  - dedicated: two renders with the generator on are byte-identical"
+
 dedicated_fails_with "exactly one of global.products.trustgate and global.products.trustguard" \
   "dedicated: refuses two products in one plane" --set global.products.trustguard=true
 dedicated_fails_with "exactly one of global.products.trustgate and global.products.trustguard" \

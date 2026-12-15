@@ -101,8 +101,8 @@ Which group a credential falls in decides what, if anything, you do with it:
 
 | Group | What you do | Credentials |
 |---|---|---|
-| **A. Generated in the cluster** | Nothing, with any deploy tool: Helm, ArgoCD, Flux, ntctl | External and saas installs, and hybrid installs that set `global.secrets.generator.enabled: true`: every service-to-service signing key, the encryption keys (`AUTH_SECRET_KEY`, `APP_ENCRYPTION_KEY`, `ADMIN_JWT_SECRET`, `SERVER_SECRET_KEY`), the PostgreSQL control-plane and service-role passwords the chart creates (its own instance, or `managedBootstrap` on yours), the in-cluster ClickHouse password, the collector token, the TrustGuard platform client secret, the TrustGate STS key, the config-sync CA and keypair, the self-signed ingress certificate, and in saas the certificates other clusters dial: the published config-sync listeners, the DataBridge southbound listener and the telemetry ingress. The AgentGateway machine-credential pair and the MCP OAuth signing key, in every mode |
-| **B. Generated while rendering** | Nothing with `helm install` / `helm upgrade`. With ArgoCD, set `global.secrets.generator.enabled: true` (below), or pre-create them (`create-secrets.sh`) | Hybrid installs that leave the generator off, its default there |
+| **A. Generated in the cluster** | Nothing, with any deploy tool: Helm, ArgoCD, Flux, ntctl | External, saas and dedicated installs, and hybrid installs that set `global.secrets.generator.enabled: true`: every service-to-service signing key, the encryption keys (`AUTH_SECRET_KEY`, `APP_ENCRYPTION_KEY`, `ADMIN_JWT_SECRET`, `SERVER_SECRET_KEY`), the PostgreSQL control-plane and service-role passwords the chart creates (its own instance, or `managedBootstrap` on yours), the in-cluster ClickHouse password, the collector token, the TrustGuard platform client secret, the TrustGate STS key, the config-sync CA and keypair, the self-signed ingress certificate, and in saas the certificates other clusters dial: the published config-sync listeners, the DataBridge southbound listener and the telemetry ingress. The AgentGateway machine-credential pair and the MCP OAuth signing key, in every mode |
+| **B. Generated while rendering** | Nothing with `helm install` / `helm upgrade`. With ArgoCD, set `global.secrets.generator.enabled: true` (below), or pre-create them (`create-secrets.sh`) | Hybrid installs that leave the generator off, its default there, and any install that sets `global.secrets.generator.enabled: false` |
 | **C. Yours** | Create them before installing | The console administrator, the NeuralTrust firewall key or console-issued firewall JWT, console-issued tokens, the passwords of a database you manage, a certificate from your own CA, the image pull Secret (see [Secrets you must create](#secrets-you-must-create)) |
 
 **How group A works.** A `pre-install,pre-upgrade` hook Job (ArgoCD runs it as
@@ -151,6 +151,18 @@ Left off, `helm template` mints the hybrid credentials anew on every hard refres
 keys, `DATA_PLANE_JWT_SECRET`, the config-sync cache keys). Helm itself reuses
 the live values through `lookup`, so `helm upgrade` installs are safe either way.
 The first sync with it on adopts the values in use, so nothing rotates.
+
+**Dedicated installs** (`deploymentMode: dedicated`) are wired like a hybrid
+data plane but run inside a NeuralTrust cluster next to their control plane, so
+`auto` runs the generator for them as it does for external and saas: the
+control-plane app image the Job uses is already in that cluster's registry. The
+plane's own key credentials still come from the Secret named in
+`global.platformSecret.existingSecret.name` and the config-sync
+`existingSecret`; the generator only takes over what the chart would otherwise
+mint while rendering. The Redis rule below applies to dedicated too. A release
+that sets `global.secrets.generator.enabled: false`, as
+`values-dedicated.yaml.example` does today, keeps render-time generation, which
+is safe only when Helm applies it (`lookup` reuses the live values).
 
 With it on, the hybrid render reads nothing from the cluster, so two renders of
 the same values are identical and an ArgoCD Application settles `Synced`:
