@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.13.1] — 2026-12-16
+
 ### Changed
 
 - **The in-cluster secrets generator covers `deploymentMode: dedicated`.**
