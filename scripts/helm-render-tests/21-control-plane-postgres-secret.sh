@@ -377,6 +377,7 @@ gen_shapes=(
   "managed-bootstrap|-f $CHART_DIR/values-managed-datastores.yaml.example --set global.autoGenerateSecrets=true --set global.preserveExistingSecrets=false --set global.postgresql.passwordSecret.name= --set global.postgresql.managedBootstrap.enabled=true --set global.postgresql.managedBootstrap.adminSecret.name=pg-admin"
   "saas-telemetry-tls|--set global.deploymentMode=saas --set global.domain=cp.example.com --set trustguard.firewall.jwtExistingSecret.name=trustguard-firewall --set clickstack-ingest-gateway.ingress.tls.autoGenerate=true"
   "hybrid-opt-in|-f $CHART_DIR/values-required.yaml --set global.secrets.generator.enabled=true"
+  "dedicated|-f $CHART_DIR/values-dedicated.yaml.example --set global.secrets.generator.enabled=auto"
 )
 for shape in "${gen_shapes[@]}"; do
   label="${shape%%|*}"
@@ -392,7 +393,7 @@ for shape in "${gen_shapes[@]}"; do
     red "FAIL - secrets generator ($label): $result"; exit 1
   fi
 done
-green "ok  - secrets generator: ${#gen_shapes[@]} external and saas shapes render byte-identical, every generated ref has a spec, every adoption is readable"
+green "ok  - secrets generator: ${#gen_shapes[@]} external, saas, hybrid opt-in and dedicated shapes render byte-identical, every generated ref has a spec, every adoption is readable"
 
 # The realign starts PostgreSQL itself, before the image's entrypoint has put
 # PGDATA back to 0700; fsGroup leaves it group-writable on GKE and other CSI

@@ -211,10 +211,11 @@ global:
   preserveExistingSecrets: false
   # A hook Job creates every generated credential in the cluster once, into
   # `platform-secrets`, so `helm template` (ArgoCD, Flux) can never rotate one.
-  # auto: on for external and saas, except a `helm upgrade` of a release that
-  # predates it, which keeps working as before; true opts that one in (adopting
-  # the live values), and is how a hybrid install turns it on (set it under
-  # ArgoCD; the Job runs the control-plane app image); false turns it off.
+  # auto: on for external, saas and dedicated, except a `helm upgrade` of a
+  # release that predates it, which keeps working as before; true opts that one
+  # in (adopting the live values), and is how a hybrid install turns it on (set
+  # it under ArgoCD; the Job runs the control-plane app image); false turns it
+  # off.
   # See SECRETS.md.
   secrets:
     generator:
@@ -1054,7 +1055,7 @@ control-plane-app:
         replicas: 2
         image:
           repository: "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/app"
-          tag: "v3.15.6"
+          tag: "v3.17.1"
           pullPolicy: IfNotPresent
         config:
           nodeEnv: production
@@ -1131,7 +1132,7 @@ control-plane-app:
 # stays agentgateway for now; K8s names stay agentgateway-*.
 agentgateway:
   image:
-    tag: "v1.6.1"
+    tag: "v1.7.0"
   # Empty host/port/sslMode/username/tls inherit from global.postgresql /
   # global.redis, then fall back to the in-cluster Services. Set them here only
   # to point this one service somewhere else.
@@ -1159,7 +1160,7 @@ agentgateway:
 # TrustGuard: control-plane + data-plane (/v1/evaluate).
 trustguard:
   image:
-    tag: "v1.12.0"
+    tag: "v1.13.1"
   # Empty host/port/sslMode/username/tls inherit — see the agentgateway note.
   database:
     sslMode: ""
@@ -1193,7 +1194,7 @@ dataagent:
 # `global.postgresql` block.
 datacore:
   image:
-    tag: "v0.48.0"
+    tag: "v0.49.0"
   database:
     # Empty inherits global.postgresql, then control-plane-postgresql:5432.
     # name/user stay per-service: external gives each service its own role+DB.

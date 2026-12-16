@@ -4,6 +4,17 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Changed
+
+- **The in-cluster secrets generator covers `deploymentMode: dedicated`.**
+  `global.secrets.generator.enabled: auto` (the default) now runs it for
+  dedicated releases as it does for external and saas, so `helm template` of a
+  dedicated plane no longer mints chart-generated credentials on every render.
+  Dedicated planes run next to their control plane, so the Job's image is
+  already available. A release that sets `enabled: false`, as
+  `values-dedicated.yaml.example` does, renders exactly as before. Hybrid is
+  unchanged: it still needs `enabled: true`.
+
 ## [v4.13.0] — 2026-12-15
 
 ### Added
