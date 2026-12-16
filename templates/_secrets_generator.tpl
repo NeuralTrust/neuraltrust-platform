@@ -32,8 +32,8 @@ generates.
 Scope: external, saas and dedicated installs, and hybrid installs that set
 `enabled: true`. `auto` leaves hybrid on render-time generation: it runs no
 control-plane image, which the Job uses, so turning it on unasked would add an
-image to every mirror. A dedicated plane runs inside a NeuralTrust cluster that
-already runs the control plane, so the image is already there.
+image to every mirror. A dedicated plane runs in a cluster that already runs
+its control plane, so the image is already there.
 */}}
 
 {{/*
@@ -74,7 +74,7 @@ Needs the chart's root context (umbrella or subchart): `.Release` and `lookup`.
 {{- /* Hybrid only when asked for (`enabled: true`): the Job runs the
        control-plane app image, which a hybrid install does not otherwise pull,
        so `auto` turning it on would add an image every mirror must carry.
-       Dedicated is hybrid-wired but runs in a NeuralTrust cluster next to its
+       Dedicated is hybrid-wired but runs in a cluster that already runs its
        control plane, so `auto` covers it like external and saas. */ -}}
 {{- $mode_ok := or (eq (include "neuraltrust-platform.isExternal" .) "true") (eq (include "neuraltrust-platform.isDedicated" .) "true") (eq $mode "true") -}}
 {{- if and $enabled $mode_ok

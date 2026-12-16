@@ -153,9 +153,9 @@ the live values through `lookup`, so `helm upgrade` installs are safe either way
 The first sync with it on adopts the values in use, so nothing rotates.
 
 **Dedicated installs** (`deploymentMode: dedicated`) are wired like a hybrid
-data plane but run inside a NeuralTrust cluster next to their control plane, so
+data plane but run in a cluster that already runs their control plane, so
 `auto` runs the generator for them as it does for external and saas: the
-control-plane app image the Job uses is already in that cluster's registry. The
+control-plane app image the Job uses is already available there. The
 plane's own key credentials still come from the Secret named in
 `global.platformSecret.existingSecret.name` and the config-sync
 `existingSecret`; the generator only takes over what the chart would otherwise
