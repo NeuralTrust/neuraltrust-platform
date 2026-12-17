@@ -561,13 +561,25 @@ Returns a YAML dict — pipe through fromYaml:
 {{- $httpPort := $local.port | default $gch.httpPort | default "8123" -}}
 {{- $nativePort := $local.nativePort | default $gch.nativePort | default 9000 -}}
 {{- $user := $local.user | default $local.username | default $gch.user | default "neuraltrust" -}}
-{{- /* tls is a bool, so `default` cannot distinguish an explicit false from unset.
-       Test the kind instead, or an operator who deliberately turned TLS off would
-       silently inherit the global setting. */ -}}
+{{- /* tls is true or false, as a YAML boolean or the string "true" / "false"
+       (the Redis and PostgreSQL TLS keys are strings, so "true" is the natural
+       spelling, and it used to leave TLS off). `default` cannot tell an explicit
+       false from unset, so the first key that is set wins: nil and "" are unset,
+       anything else is a render error rather than a silent false. */ -}}
 {{- $tls := false -}}
-{{- if kindIs "bool" $local.tls -}}{{- $tls = $local.tls -}}
-{{- else if kindIs "bool" $local.secure -}}{{- $tls = $local.secure -}}
-{{- else if kindIs "bool" $gch.tls -}}{{- $tls = $gch.tls -}}
+{{- $set := false -}}
+{{- range $v := list $local.tls $local.secure $gch.tls -}}
+{{- if not $set -}}
+{{- if kindIs "bool" $v -}}
+{{- $tls = $v -}}{{- $set = true -}}
+{{- else if and (kindIs "string" $v) (ne (trim $v) "") -}}
+{{- $s := lower (trim $v) -}}
+{{- if eq $s "true" -}}{{- $tls = true -}}{{- $set = true -}}
+{{- else if eq $s "false" -}}{{- $tls = false -}}{{- $set = true -}}
+{{- else -}}{{- fail (printf "global.clickhouse.tls (or a service's clickhouse.tls / clickhouse.secure) must be true or false, got %q" $v) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
 {{- end -}}
 {{- $localSecret := default dict $local.existingSecret -}}
 {{- $globalSecret := default dict $gch.existingSecret -}}
@@ -4147,7 +4159,7 @@ default registry keep doing so. A repository the operator changed always wins.
 {{- define "neuraltrust-platform.collectorImage" -}}
 {{- $default := "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/opentelemetry-collector-contrib" -}}
 {{- $repo := .repository | default $default -}}
-{{- $tag := .tag | default "0.165.0" -}}
+{{- $tag := .tag | default "0.167.0" -}}
 {{- $global := default dict .global -}}
 {{- if and (eq $repo $default) (eq (toString $global.imageRegistryScope) "all") -}}
 {{- include "neuraltrust-platform.image" (dict "repository" $repo "tag" $tag "global" $global) -}}
@@ -5607,7 +5619,7 @@ Usage:
 {{- define "neuraltrust-platform.clickhouse.waitInit" -}}
 {{- $host := .host | toString -}}
 {{- $port := .port | toString -}}
-{{- $chWaitTag := "26.10.3" -}}
+{{- $chWaitTag := "26.11.22" -}}
 {{- if and $host $port -}}
 - name: wait-for-clickhouse
   image: {{ include "neuraltrust-platform.image" (dict "repository" "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/clickhouse-server" "tag" $chWaitTag "global" .global) | quote }}
@@ -5675,7 +5687,7 @@ Usage:
   (or (not $localHost) (eq $localHost $service))
 -}}
 {{- $img := default dict $pg.image -}}
-{{- $pgWaitTag := "17.11-alpine" -}}
+{{- $pgWaitTag := "17.12-alpine" -}}
 - name: wait-for-postgresql
   image: {{ include "neuraltrust-platform.image" (dict "repository" ($img.repository | default "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/postgres") "tag" ($img.tag | default $pgWaitTag) "global" $ctx.Values.global) | quote }}
   imagePullPolicy: {{ $img.pullPolicy | default "IfNotPresent" }}
@@ -5740,7 +5752,7 @@ Usage:
 {{- if hasPrefix "http://" $url -}}
 {{- $pg := default dict (default dict $ctx.Values.global).postgresql -}}
 {{- $img := default dict $pg.image -}}
-{{- $pgWaitTag := "17.11-alpine" -}}
+{{- $pgWaitTag := "17.12-alpine" -}}
 - name: {{ .name }}
   image: {{ include "neuraltrust-platform.image" (dict "repository" ($img.repository | default "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/postgres") "tag" ($img.tag | default $pgWaitTag) "global" $ctx.Values.global) | quote }}
   imagePullPolicy: {{ $img.pullPolicy | default "IfNotPresent" }}

@@ -91,7 +91,7 @@ between 0.01 and 0.99 does not tune an LLM's verdict.
 | `cloudflare` | System One | API key; `cloudflareAccountId` unless `url` is set; model `clef`, default, or `clef-flash` |
 | `openai` | System One Decisions | API key; default model `gpt-6-luna` |
 | `microsoft` | System One | API key or `auth: entra`; default model `Decision-1`; set `url` for your resource's full System One endpoint |
-| `google` | Gemini Decision | API key; default model `gemini-decision-1` |
+| `google` | Gemini Decision | API key; model `gemini-decision-2`, default, or `gemini-decision-1` |
 | `azure_foundry` | General LLM | `model` deployment and `url` resource endpoint; API key or `auth: entra` |
 | `vertex` | General LLM | `model` and `project`; Google application default credentials, no API key; optional `location` |
 | `gemini` | General LLM | API key and `model` |

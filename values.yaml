@@ -187,7 +187,7 @@ global:
       tlsIncludeSystemCaCerts: true
       image:
         repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/opentelemetry-collector-contrib
-        tag: "0.165.0"
+        tag: "0.167.0"
         pullPolicy: IfNotPresent
       resources: {}
   # Base domain used for URL generation (<hostPrefix>.<domain>).
@@ -461,7 +461,7 @@ global:
     # In-cluster PostgreSQL Deployment image/resources/persistence knobs.
     image:
       repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/postgres
-      tag: "17.11-alpine"
+      tag: "17.12-alpine"
       pullPolicy: IfNotPresent
       # Empty → global.imagePullSecrets → chart default gcr-secret. ["none"] suppresses.
       imagePullSecrets: []
@@ -533,8 +533,9 @@ global:
     # only speaks HTTPS still needs this set, usually to the same TLS port.
     nativePort: ""
     user: ""
-    # true when the endpoint requires TLS. Renders as CLICKHOUSE_TLS for DataCore
-    # and CLICKHOUSE_SECURE for AlertEngine -- one key, both names.
+    # true when the endpoint requires TLS (true / false, or the strings "true" /
+    # "false"). Renders as CLICKHOUSE_TLS for DataCore and CLICKHOUSE_SECURE for
+    # AlertEngine -- one key, both names -- and as https:// for the collector.
     tls: ""
     # Secret holding the ClickHouse password. Defaults to the in-cluster
     # `clickhouse` subchart's Secret.
@@ -753,7 +754,7 @@ global:
       listenHost: "::"
       image:
         repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/opentelemetry-collector-contrib
-        tag: "0.165.0"
+        tag: "0.167.0"
         pullPolicy: IfNotPresent
       imagePullSecret: "gcr-secret"
       replicas: 1
@@ -862,7 +863,7 @@ clickhouse:
   replicas: 1
   image:
     repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/clickhouse-server
-    tag: "26.10.3"
+    tag: "26.11.22"
     pullPolicy: IfNotPresent
   global:
     imagePullSecrets: []
@@ -995,7 +996,7 @@ control-plane-api:
         replicas: 2
         image:
           repository: "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/control-plane-api"
-          tag: "v1.34.0"
+          tag: "v1.34.1"
           pullPolicy: IfNotPresent
         config:
           controlPlaneApiUrl: ""
@@ -1055,7 +1056,7 @@ control-plane-app:
         replicas: 2
         image:
           repository: "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/app"
-          tag: "v3.17.1"
+          tag: "v3.18.2"
           pullPolicy: IfNotPresent
         config:
           nodeEnv: production
@@ -1132,7 +1133,7 @@ control-plane-app:
 # stays agentgateway for now; K8s names stay agentgateway-*.
 agentgateway:
   image:
-    tag: "v1.7.0"
+    tag: "v1.8.0"
   # Empty host/port/sslMode/username/tls inherit from global.postgresql /
   # global.redis, then fall back to the in-cluster Services. Set them here only
   # to point this one service somewhere else.
@@ -1181,7 +1182,7 @@ trustguard:
 # agentgateway.dataagent / trustguard.dataagent.
 dataagent:
   image:
-    tag: "v0.10.0"
+    tag: "v0.10.1"
   databridge:
     # Empty derives from global.saasRegion (databridge.<saas domain>:443).
     addr: ""
@@ -1218,7 +1219,7 @@ datacore:
 # Ignored in hybrid and external.
 databridge:
   image:
-    tag: "v0.4.8"
+    tag: "v0.5.0"
   replicas: 2
   peers:
     discovery: "headless"
@@ -1251,7 +1252,7 @@ clickstack-ingest-gateway:
   # global.clickstack.egress, served from the NeuralTrust mirror. Bump all three
   # together.
   image:
-    tag: "0.165.0"
+    tag: "0.167.0"
   # Exposed at telemetry.<global.controlPlane.domain> — same host hybrid egress
   # sidecars dial. Ingress is ON by default (product path). Inherits
   # global.ingress like app/api (shared ALB + ACM). Disable only if you must
@@ -1270,7 +1271,7 @@ clickstack-ingest-gateway:
 # ClickStack OTel collector (v2 external only): OTLP-to-ClickHouse pipeline.
 clickstack-otel-collector:
   image:
-    tag: "2.44.0"
+    tag: "2.49.0"
     repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/clickstack-otel-collector
   # Empty endpoint is composed from global.clickhouse (scheme follows
   # global.clickhouse.tls), then http://clickhouse:8123 (AUT-636). Set it
@@ -1282,7 +1283,7 @@ clickstack-otel-collector:
 alertengine:
   enabled: true
   image:
-    tag: "v0.16.6"
+    tag: "v0.17.0"
   database:
     # Empty inherits global.postgresql, then control-plane-postgresql:5432.
     # name/user stay per-service: external gives each service its own role+DB.
@@ -1393,7 +1394,7 @@ data-plane-api:
               resources: {}
         image:
           repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/data-plane-api
-          tag: v1.65.1
+          tag: v1.65.2
           pullPolicy: IfNotPresent
         accessMode: ReadWriteOnce
         storage: 10Gi
@@ -1506,7 +1507,7 @@ firewall:
       replicas: 2
       image:
         repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu
-        tag: "v2.60.5"
+        tag: "v2.61.1"
         pullPolicy: IfNotPresent
       resources:
         requests:
@@ -1536,7 +1537,7 @@ firewall:
       image:
         repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu
         # Keep in lockstep with gateway.image.tag.
-        tag: "v2.60.5"
+        tag: "v2.61.1"
         pullPolicy: IfNotPresent
       replicas: 1
       resources:

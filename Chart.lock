@@ -1,45 +1,45 @@
 dependencies:
 - name: clickhouse
   repository: file://./charts/clickhouse
-  version: 1.0.8
+  version: 1.0.9
 - name: data-plane-api
   repository: file://./charts/data-plane-api
-  version: 1.7.32
+  version: 1.7.34
 - name: control-plane-api
   repository: file://./charts/control-plane-api
-  version: 0.1.29
+  version: 0.1.31
 - name: control-plane-app
   repository: file://./charts/control-plane-app
-  version: 0.1.91
+  version: 0.1.92
 - name: agentgateway
   repository: file://./charts/agentgateway
-  version: 0.1.105
+  version: 0.1.106
 - name: trustguard
   repository: file://./charts/trustguard
   version: 0.1.87
 - name: dataagent
   repository: file://./charts/dataagent
-  version: 0.1.27
+  version: 0.1.28
 - name: datacore
   repository: file://./charts/datacore
   version: 0.1.46
 - name: databridge
   repository: file://./charts/databridge
-  version: 0.1.6
+  version: 0.1.7
 - name: clickstack-ingest-gateway
   repository: file://./charts/clickstack-ingest-gateway
   version: 0.1.0
 - name: clickstack-otel-collector
   repository: file://./charts/clickstack-otel-collector
-  version: 0.1.12
+  version: 0.1.13
 - name: alertengine
   repository: file://./charts/alertengine
-  version: 0.1.27
+  version: 0.1.28
 - name: firewall
   repository: file://./charts/firewall
-  version: 2.2.13
+  version: 2.2.14
 - name: watchdog
   repository: file://./charts/watchdog
-  version: 0.3.43
-digest: sha256:bd451250ab161e091d130786bfe8c2f912341135284baec7c0ab1f568287c29f
-generated: "2026-12-16T13:36:37.904288+01:00"
+  version: 0.3.44
+digest: sha256:2cde0af725b049f72ab7aafa5da254a3653604708fb87599b8509420a8655c37
+generated: "2026-12-17T14:35:37.352486+01:00"
