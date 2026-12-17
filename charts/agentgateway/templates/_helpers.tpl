@@ -582,3 +582,38 @@ otherwise. existingSecret mounts a whole Secret and writes root (file stores).
 {{- end }}
 {{- end }}
 {{- end }}
+
+{{/*
+GOMEMLIMIT for a Go container: 75% of its memory limit, so the runtime collects
+before a burst of large request bodies reaches the pod limit. The proxy listener
+accepts bodies up to 128 MiB. Nothing renders when the container has no memory
+limit, the limit is not in Ki/Mi/Gi/K/M/G or plain bytes, or extraEnv already
+sets GOMEMLIMIT.
+Usage: include "agentgateway.goMemLimitEnv" (dict "resources" .Values.dataPlane.resources "skip" .Values.dataPlane.extraEnv)
+*/}}
+{{- define "agentgateway.goMemLimitEnv" -}}
+{{- $skip := false -}}
+{{- range (default list .skip) }}{{- if eq (toString .name) "GOMEMLIMIT" }}{{- $skip = true }}{{- end }}{{- end -}}
+{{- $limits := default dict (default dict .resources).limits -}}
+{{- $raw := trim (toString (default "" $limits.memory)) -}}
+{{- $mib := 0.0 -}}
+{{- $units := list (list "Gi" 1024.0) (list "Mi" 1.0) (list "Ki" 0.0009765625) (list "G" 953.67431640625) (list "M" 0.95367431640625) (list "K" 0.0009313225746154785) -}}
+{{- $matched := false -}}
+{{- range $u := $units -}}
+{{- if and (not $matched) (hasSuffix (index $u 0) $raw) -}}
+{{- $n := trimSuffix (index $u 0) $raw -}}
+{{- if regexMatch "^[0-9]+(\\.[0-9]+)?$" $n -}}
+{{- $mib = mulf (float64 $n) (index $u 1) -}}
+{{- end -}}
+{{- $matched = true -}}
+{{- end -}}
+{{- end -}}
+{{- if and (not $matched) (regexMatch "^[0-9]+$" $raw) -}}
+{{- $mib = divf (float64 $raw) 1048576.0 -}}
+{{- end -}}
+{{- $value := int (floor (mulf $mib 0.75)) -}}
+{{- if and (not $skip) (gt $value 0) }}
+- name: GOMEMLIMIT
+  value: {{ printf "%dMiB" $value | quote }}
+{{- end -}}
+{{- end -}}

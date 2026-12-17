@@ -320,7 +320,66 @@ jobs:
 
             rm -f "${file}.bump-bak"
             echo "  Updated fallback \$${var_name} → ${new_tag} in ${file}"
+            CHANGES+=("${file} \$${var_name} fallback: → ${new_tag}")
             TEMPLATE_TAG_CHANGED=1
+            return 0
+          }
+
+          # --- Helper: sync a subchart's appVersion to its image tag ---
+          # appVersion is the app.kubernetes.io/version label, and the image tag
+          # where a chart falls back to it. Synced on its own, not only when a
+          # values tag moved, so a stale appVersion next to a current tag is still
+          # fixed. Always returns 0 (safe under set -e). Sets APP_VERSION_CHANGED=1
+          # if Chart.yaml was modified.
+          APP_VERSION_CHANGED=0
+          sync_app_version() {
+            APP_VERSION_CHANGED=0
+            local chart_dir="$1"
+            local new_tag="$2"
+            local chart_file="charts/${chart_dir}/Chart.yaml"
+            local current
+
+            if [[ -z "$new_tag" || ! -f "$chart_file" ]]; then
+              return 0
+            fi
+            current=$(yq eval '.appVersion' "$chart_file")
+            if [[ "$current" == "$new_tag" ]]; then
+              return 0
+            fi
+
+            yq eval -i ".appVersion = \"${new_tag}\"" "$chart_file"
+            echo "  Synced ${chart_file} appVersion: ${current} → ${new_tag}"
+            CHANGES+=("charts/${chart_dir} appVersion: ${current} → ${new_tag}")
+            APP_VERSION_CHANGED=1
+            return 0
+          }
+
+          # --- Helper: sync a single-image subchart ---
+          # The umbrella pin ("-" when the chart has none), the subchart's own
+          # .image.tag default and its appVersion, each synced on its own, so one
+          # field left behind is still fixed when the others are current.
+          # Always returns 0. Sets SUBCHART_CHANGED=1 if any of them changed.
+          SUBCHART_CHANGED=0
+          sync_subchart() {
+            SUBCHART_CHANGED=0
+            local chart_dir="$1"
+            local umbrella_path="$2"
+            local new_tag="$3"
+            local image_name="$4"
+
+            if [[ -z "$new_tag" ]]; then
+              return 0
+            fi
+            if [[ "$umbrella_path" != "-" ]]; then
+              if update_values_tag "$umbrella_path" "$new_tag" "$image_name"; then
+                SUBCHART_CHANGED=1
+              fi
+            fi
+            if update_values_tag '.image.tag' "$new_tag" "${image_name} (subchart default)" "charts/${chart_dir}/values.yaml"; then
+              SUBCHART_CHANGED=1
+            fi
+            sync_app_version "$chart_dir" "$new_tag"
+            if [[ "$APP_VERSION_CHANGED" == "1" ]]; then SUBCHART_CHANGED=1; fi
             return 0
           }
 
@@ -338,14 +397,20 @@ jobs:
             echo "${new_version}"
           }
 
+          # Every field below is synced on its own: the umbrella pin, the
+          # subchart default, the template fallback and appVersion. Gating them on
+          # the umbrella pin left a stale field behind whenever the pin was
+          # already current, and nothing recorded it, so no PR was opened.
+
           # =============================================
           # 1. Control-plane API (external)
           # =============================================
           TAG="${{ steps.tags.outputs.control_plane_api }}"
           if update_values_tag '.["control-plane-api"].controlPlane.components.api.image.tag' "$TAG" "control-plane-api"; then
             BUMP_CONTROL_PLANE_API=true
-            update_template_tag "charts/control-plane-api/templates/api/deployment.yaml" "apiImageTag" "$TAG"
           fi
+          update_template_tag "charts/control-plane-api/templates/api/deployment.yaml" "apiImageTag" "$TAG"
+          if [[ "$TEMPLATE_TAG_CHANGED" == "1" ]]; then BUMP_CONTROL_PLANE_API=true; fi
 
           # =============================================
           # 2. Control-plane App/UI (external) — initContainer + main container
@@ -353,14 +418,16 @@ jobs:
           TAG="${{ steps.tags.outputs.app }}"
           if update_values_tag '.["control-plane-app"].controlPlane.components.app.image.tag' "$TAG" "control-plane-app (app)"; then
             BUMP_CONTROL_PLANE_APP=true
-            update_template_tag "charts/control-plane-app/templates/app/deployment.yaml" "initImageTag" "$TAG"
-            update_template_tag "charts/control-plane-app/templates/app/deployment.yaml" "appImageTag" "$TAG"
-            # The key-generation hooks run the app image too. Their fallback lives
-            # in its own file because update_template_tag rewrites every "$var :="
-            # in a file, and templates/_helpers.tpl already has a $tag for the
-            # otel collector.
-            update_template_tag "templates/_keygen.tpl" "appTag" "$TAG"
           fi
+          update_template_tag "charts/control-plane-app/templates/app/deployment.yaml" "initImageTag" "$TAG"
+          if [[ "$TEMPLATE_TAG_CHANGED" == "1" ]]; then BUMP_CONTROL_PLANE_APP=true; fi
+          update_template_tag "charts/control-plane-app/templates/app/deployment.yaml" "appImageTag" "$TAG"
+          if [[ "$TEMPLATE_TAG_CHANGED" == "1" ]]; then BUMP_CONTROL_PLANE_APP=true; fi
+          # The key-generation hooks run the app image too. Their fallback lives
+          # in its own file because update_template_tag rewrites every "$var :="
+          # in a file, and templates/_helpers.tpl already has a $tag for the
+          # otel collector. Parent template, so no subchart bump.
+          update_template_tag "templates/_keygen.tpl" "appTag" "$TAG"
 
           # =============================================
           # 3. Data-plane API
@@ -383,90 +450,55 @@ jobs:
           if [[ -n "$TAG" ]]; then
             if update_values_tag '.firewall.firewall.gateway.image.tag' "$TAG" "firewall-cpu (gateway)"; then
               BUMP_FIREWALL=true
-              yq eval -i ".firewall.gateway.image.tag = \"${TAG}\"" charts/firewall/values.yaml
-              echo "  Synced charts/firewall/values.yaml firewall.gateway.image.tag"
-              update_template_tag "charts/firewall/templates/gateway-deployment.yaml" "gwTag" "$TAG"
             fi
             if update_values_tag '.firewall.firewall.workerDefaults.image.tag' "$TAG" "firewall-cpu (worker)"; then
               BUMP_FIREWALL=true
-              yq eval -i ".firewall.workerDefaults.image.tag = \"${TAG}\"" charts/firewall/values.yaml
-              echo "  Synced charts/firewall/values.yaml firewall.workerDefaults.image.tag"
-              update_template_tag "charts/firewall/templates/worker-deployment.yaml" "wTag" "$TAG"
             fi
-            if [[ "$BUMP_FIREWALL" == "true" ]]; then
-              yq eval -i ".appVersion = \"${TAG}\"" charts/firewall/Chart.yaml
-              echo "  Synced charts/firewall/Chart.yaml appVersion"
+            if update_values_tag '.firewall.gateway.image.tag' "$TAG" "firewall-cpu (gateway, subchart default)" "charts/firewall/values.yaml"; then
+              BUMP_FIREWALL=true
             fi
+            if update_values_tag '.firewall.workerDefaults.image.tag' "$TAG" "firewall-cpu (worker, subchart default)" "charts/firewall/values.yaml"; then
+              BUMP_FIREWALL=true
+            fi
+            update_template_tag "charts/firewall/templates/gateway-deployment.yaml" "gwTag" "$TAG"
+            if [[ "$TEMPLATE_TAG_CHANGED" == "1" ]]; then BUMP_FIREWALL=true; fi
+            update_template_tag "charts/firewall/templates/worker-deployment.yaml" "wTag" "$TAG"
+            if [[ "$TEMPLATE_TAG_CHANGED" == "1" ]]; then BUMP_FIREWALL=true; fi
+            sync_app_version "firewall" "$TAG"
+            if [[ "$APP_VERSION_CHANGED" == "1" ]]; then BUMP_FIREWALL=true; fi
           fi
 
           # =============================================
           # 5. Watchdog
-          # The watchdog subchart image tag defaults to Chart.appVersion when
-          # empty, so keep both the explicit default tag and appVersion aligned.
+          # No umbrella pin: the subchart image tag defaults to Chart.appVersion
+          # when empty, so keep both the explicit default tag and appVersion aligned.
           # =============================================
-          TAG="${{ steps.tags.outputs.watchdog }}"
-          if update_values_tag '.image.tag' "$TAG" "watchdog" "charts/watchdog/values.yaml"; then
-            BUMP_WATCHDOG=true
-            yq eval -i ".appVersion = \"${TAG}\"" charts/watchdog/Chart.yaml
-            echo "  Synced charts/watchdog/Chart.yaml appVersion"
-          fi
+          sync_subchart "watchdog" "-" "${{ steps.tags.outputs.watchdog }}" "watchdog"
+          if [[ "$SUBCHART_CHANGED" == "1" ]]; then BUMP_WATCHDOG=true; fi
 
           # =============================================
           # 6. In-cluster runtime subcharts (agentgateway / trustguard)
           # Each has its own values.yaml with a single .image.tag.
           # =============================================
-          TAG="${{ steps.tags.outputs.agentgateway }}"
-          if update_values_tag '.agentgateway.image.tag' "$TAG" "agentgateway"; then
-            BUMP_AGENTGATEWAY=true
-            yq eval -i ".image.tag = \"${TAG}\"" charts/agentgateway/values.yaml
-            yq eval -i ".appVersion = \"${TAG}\"" charts/agentgateway/Chart.yaml
-          fi
-
-          TAG="${{ steps.tags.outputs.trustguard }}"
-          if update_values_tag '.trustguard.image.tag' "$TAG" "trustguard"; then
-            BUMP_TRUSTGUARD=true
-            yq eval -i ".image.tag = \"${TAG}\"" charts/trustguard/values.yaml
-            yq eval -i ".appVersion = \"${TAG}\"" charts/trustguard/Chart.yaml
-          fi
+          sync_subchart "agentgateway" '.agentgateway.image.tag' "${{ steps.tags.outputs.agentgateway }}" "agentgateway"
+          if [[ "$SUBCHART_CHANGED" == "1" ]]; then BUMP_AGENTGATEWAY=true; fi
+          sync_subchart "trustguard" '.trustguard.image.tag' "${{ steps.tags.outputs.trustguard }}" "trustguard"
+          if [[ "$SUBCHART_CHANGED" == "1" ]]; then BUMP_TRUSTGUARD=true; fi
 
           # =============================================
-          # 7. Data pipeline (dataagent / datacore / clickstack-otel-collector /
-          # alertengine). Same single .image.tag pattern.
+          # 7. Data pipeline (dataagent / datacore / databridge /
+          # clickstack-otel-collector / alertengine). Same single .image.tag pattern.
           # =============================================
-          TAG="${{ steps.tags.outputs.dataagent }}"
-          if update_values_tag '.dataagent.image.tag' "$TAG" "dataagent"; then
-            BUMP_DATAAGENT=true
-            yq eval -i ".image.tag = \"${TAG}\"" charts/dataagent/values.yaml
-            yq eval -i ".appVersion = \"${TAG}\"" charts/dataagent/Chart.yaml
-          fi
-
-          TAG="${{ steps.tags.outputs.datacore }}"
-          if update_values_tag '.datacore.image.tag' "$TAG" "datacore"; then
-            BUMP_DATACORE=true
-            yq eval -i ".image.tag = \"${TAG}\"" charts/datacore/values.yaml
-            yq eval -i ".appVersion = \"${TAG}\"" charts/datacore/Chart.yaml
-          fi
-
-          TAG="${{ steps.tags.outputs.databridge }}"
-          if update_values_tag '.databridge.image.tag' "$TAG" "databridge"; then
-            BUMP_DATABRIDGE=true
-            yq eval -i ".image.tag = \"${TAG}\"" charts/databridge/values.yaml
-            yq eval -i ".appVersion = \"${TAG}\"" charts/databridge/Chart.yaml
-          fi
-
-          TAG="${{ steps.tags.outputs.clickstack_otel_collector }}"
-          if update_values_tag '.["clickstack-otel-collector"].image.tag' "$TAG" "clickstack-otel-collector"; then
-            BUMP_CLICKSTACK_OTEL_COLLECTOR=true
-            yq eval -i ".image.tag = \"${TAG}\"" charts/clickstack-otel-collector/values.yaml
-            yq eval -i ".appVersion = \"${TAG}\"" charts/clickstack-otel-collector/Chart.yaml
-          fi
-
-          TAG="${{ steps.tags.outputs.alertengine }}"
-          if update_values_tag '.alertengine.image.tag' "$TAG" "alertengine"; then
-            BUMP_ALERTENGINE=true
-            yq eval -i ".image.tag = \"${TAG}\"" charts/alertengine/values.yaml
-            yq eval -i ".appVersion = \"${TAG}\"" charts/alertengine/Chart.yaml
-          fi
+          sync_subchart "dataagent" '.dataagent.image.tag' "${{ steps.tags.outputs.dataagent }}" "dataagent"
+          if [[ "$SUBCHART_CHANGED" == "1" ]]; then BUMP_DATAAGENT=true; fi
+          sync_subchart "datacore" '.datacore.image.tag' "${{ steps.tags.outputs.datacore }}" "datacore"
+          if [[ "$SUBCHART_CHANGED" == "1" ]]; then BUMP_DATACORE=true; fi
+          sync_subchart "databridge" '.databridge.image.tag' "${{ steps.tags.outputs.databridge }}" "databridge"
+          if [[ "$SUBCHART_CHANGED" == "1" ]]; then BUMP_DATABRIDGE=true; fi
+          sync_subchart "clickstack-otel-collector" '.["clickstack-otel-collector"].image.tag' "${{ steps.tags.outputs.clickstack_otel_collector }}" "clickstack-otel-collector"
+          if [[ "$SUBCHART_CHANGED" == "1" ]]; then BUMP_CLICKSTACK_OTEL_COLLECTOR=true; fi
+          sync_subchart "alertengine" '.alertengine.image.tag' "${{ steps.tags.outputs.alertengine }}" "alertengine"
+          if [[ "$SUBCHART_CHANGED" == "1" ]]; then BUMP_ALERTENGINE=true; fi
 
           # =============================================
           # 8. Infrastructure: ClickHouse (external analytics)
@@ -475,16 +507,14 @@ jobs:
           TAG="${{ steps.tags.outputs.clickhouse }}"
           if update_values_tag '.clickhouse.image.tag' "$TAG" "clickhouse-server"; then
             BUMP_CLICKHOUSE=true
-            yq eval -i ".appVersion = \"${TAG}\"" charts/clickhouse/Chart.yaml
           fi
+          sync_app_version "clickhouse" "$TAG"
+          if [[ "$APP_VERSION_CHANGED" == "1" ]]; then BUMP_CLICKHOUSE=true; fi
           update_template_tag "charts/data-plane-api/templates/api/deployment.yaml" "chMigrationTag" "$TAG"
           if [[ "$TEMPLATE_TAG_CHANGED" == "1" ]]; then BUMP_DATA_PLANE_API=true; fi
           # wait-for-clickhouse initContainer (datacore, alertengine, collector).
           # Parent template, so no subchart bump; same tag or mirrors pull two.
           update_template_tag "templates/_helpers.tpl" "chWaitTag" "$TAG"
-          if [[ "$TEMPLATE_TAG_CHANGED" == "1" ]]; then
-            CHANGES+=("clickhouse-server (wait-for-clickhouse fallback): → ${TAG}")
-          fi
 
           # =============================================
           # 9. Infrastructure: opentelemetry-collector-contrib
@@ -518,8 +548,9 @@ jobs:
                 :
               fi
               # The deployment falls back to appVersion when image.tag is empty,
-              # and appVersion is the app.kubernetes.io/version label.
-              yq eval -i ".appVersion = \"${TAG}\"" charts/clickstack-ingest-gateway/Chart.yaml
+              # and appVersion is the app.kubernetes.io/version label. As before,
+              # the ingest gateway's chart version is not bumped.
+              sync_app_version "clickstack-ingest-gateway" "$TAG"
             fi
             # deployment.yaml uses inline default "X.Y.Z" (not $var :=).
             if grep -q 'opentelemetry-collector-contrib' templates/otel-collector/deployment.yaml 2>/dev/null; then
@@ -535,9 +566,6 @@ jobs:
             # clickstackEgress.image helper: $tag := $img.tag | default "X.Y.Z"
             if grep -q 'neuraltrust-platform.clickstackEgress.image' templates/_helpers.tpl 2>/dev/null; then
               update_template_tag "templates/_helpers.tpl" "tag" "$TAG"
-              if [[ "$TEMPLATE_TAG_CHANGED" == "1" ]]; then
-                CHANGES+=("opentelemetry-collector-contrib (egress fallback): → ${TAG}")
-              fi
             fi
           fi
 
@@ -549,9 +577,6 @@ jobs:
             :
           fi
           update_template_tag "templates/redis/_helpers.tpl" "tag" "$TAG"
-          if [[ "$TEMPLATE_TAG_CHANGED" == "1" ]]; then
-            CHANGES+=("redis (in-cluster fallback): → ${TAG}")
-          fi
 
           # =============================================
           # 11. Infrastructure: Postgres (in-cluster + control-plane-api wait initContainer)
@@ -562,17 +587,11 @@ jobs:
               :
             fi
             update_template_tag "templates/postgresql/deployment.yaml" "tag" "$TAG"
-            if [[ "$TEMPLATE_TAG_CHANGED" == "1" ]]; then
-              CHANGES+=("postgres (in-cluster fallback): → ${TAG}")
-            fi
             update_template_tag "charts/control-plane-api/templates/api/deployment.yaml" "pgWaitImageTag" "$TAG"
             if [[ "$TEMPLATE_TAG_CHANGED" == "1" ]]; then BUMP_CONTROL_PLANE_API=true; fi
             # wait-for-postgresql initContainer (agentgateway, alertengine).
             # Parent template, so no subchart bump; same tag or mirrors pull two.
             update_template_tag "templates/_helpers.tpl" "pgWaitTag" "$TAG"
-            if [[ "$TEMPLATE_TAG_CHANGED" == "1" ]]; then
-              CHANGES+=("postgres (wait-for-postgresql fallback): → ${TAG}")
-            fi
           fi
 
           # =============================================

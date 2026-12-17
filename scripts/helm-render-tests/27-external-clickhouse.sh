@@ -123,6 +123,39 @@ if [[ "$ae_addr" != "shared.example.com:9440" ]]; then
 fi
 green "ok  - a per-consumer clickhouse.host overrides global for that service alone"
 
+# --- tls as a string -------------------------------------------------------
+# The Redis and PostgreSQL TLS keys are strings, so "true" is how operators
+# write this one too. It used to resolve to false: every consumer then dialled
+# the TLS port in plaintext.
+out10c3s="$TMP/scenario-ch-tls-string.yaml"
+render_default "$out10c3s" --set global.deploymentMode=external \
+  --set infrastructure.clickhouse.deploy=false \
+  --set global.clickhouse.host=ch.managed.example.com \
+  --set global.clickhouse.httpPort=8443 \
+  --set global.clickhouse.nativePort=9440 \
+  --set-string global.clickhouse.tls=true
+assert_contains "$out10c3s" '^  CLICKHOUSE_TLS: "true"$' \
+  "external CH: tls \"true\" as a string turns on DataCore's TLS"
+assert_contains "$out10c3s" '^  CLICKHOUSE_SECURE: "true"$' \
+  "external CH: tls \"true\" as a string turns on AlertEngine's TLS"
+assert_env_value "$out10c3s" clickstack-collector collector CLICKHOUSE_ENDPOINT https://ch.managed.example.com:8443 \
+  "external CH: tls \"true\" as a string makes the collector's endpoint https"
+
+# A per-consumer "false" still beats a global true, as the boolean does.
+out10c3f="$TMP/scenario-ch-tls-string-local.yaml"
+render_default "$out10c3f" --set global.deploymentMode=external \
+  --set infrastructure.clickhouse.deploy=false \
+  --set global.clickhouse.host=ch.managed.example.com \
+  --set global.clickhouse.tls=true \
+  --set-string datacore.clickhouse.tls=false
+dc_tls=$(yq -N 'select(.kind == "ConfigMap" and .metadata.name == "datacore-env-vars") | .data.CLICKHOUSE_TLS' "$out10c3f" | head -1)
+ae_tls=$(yq -N 'select(.kind == "ConfigMap" and .metadata.name == "alertengine-env-vars") | .data.CLICKHOUSE_SECURE' "$out10c3f" | head -1)
+if [[ "$dc_tls" != "false" || "$ae_tls" != "true" ]]; then
+  red "FAIL: a per-consumer tls \"false\" must beat a global true for that service only (datacore: $dc_tls, alertengine: $ae_tls)"
+  exit 1
+fi
+green "ok  - a per-consumer tls \"false\" beats a global true for that service only"
+
 # --- the deprecated block fails closed instead of being ignored -------------
 # It was accepted silently while doing nothing, which is the whole bug. The fail
 # is deliberately narrow: setting it alongside a real endpoint still renders, so
@@ -166,3 +199,13 @@ if ! helm template nt-example "$CHART_DIR" --namespace default \
   exit 1
 fi
 green "ok  - values-managed-datastores.yaml.example still renders"
+
+# Anything but true or false fails the render, rather than meaning false.
+if render_raw --set global.deploymentMode=external \
+    --set infrastructure.clickhouse.deploy=false \
+    --set global.clickhouse.host=ch.managed.example.com \
+    --set-string global.clickhouse.tls=yes; then
+  red "FAIL: global.clickhouse.tls=yes should fail the render, not resolve to false"
+  exit 1
+fi
+green "ok  - an unknown global.clickhouse.tls value fails the render"

@@ -9,7 +9,7 @@ fullnameOverride: "agentgateway"
 securityHardening: true
 image:
   repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/agentgateway
-  tag: "v1.7.0"
+  tag: "v1.8.0"
   pullPolicy: IfNotPresent
 # imagePullSecrets: unset → global.imagePullSecrets → gcr-secret; "" → global
 # only; "none" suppresses. Accepts a name or a list of names / {name:} maps.
@@ -331,6 +331,9 @@ dataPlane:
     targetMemoryUtilizationPercentage: 90
   ports:
     http: 8081
+  # GOMEMLIMIT is set to 75% of limits.memory (1536MiB at the default 2Gi), so
+  # the runtime collects before large request bodies (up to 128 MiB) reach the
+  # limit. Set GOMEMLIMIT in extraEnv to override it.
   resources:
     requests: {cpu: 500m, memory: 1Gi}
     limits: {cpu: 2000m, memory: 2Gi}

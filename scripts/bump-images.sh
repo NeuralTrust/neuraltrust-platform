@@ -184,12 +184,20 @@ bump_subchart() {
   fi
 }
 
+# set_app_version <subchart-dir> <tag>
+# appVersion is the app.kubernetes.io/version label, and the image tag where a
+# chart falls back to it. Synced on its own, not only when a values tag moved, so
+# a stale appVersion next to a current tag is still fixed. Returns 0 only when it
+# changed.
 set_app_version() {
-  local dir="$1" tag="$2"
-  [[ -n "$tag" ]] || return 0
-  [[ "$(yq eval '.appVersion' "charts/${dir}/Chart.yaml")" == "$tag" ]] && return 0
-  info "  chart ${dir} appVersion → ${GREEN}${tag}${OFF}"
+  local dir="$1" tag="$2" current
+  [[ -n "$tag" && -f "charts/${dir}/Chart.yaml" ]] || return 1
+  current=$(yq eval '.appVersion' "charts/${dir}/Chart.yaml")
+  [[ "$current" == "$tag" ]] && return 1
+  info "  chart ${dir} appVersion: ${current} → ${GREEN}${tag}${OFF}"
+  CHANGES+=("chart ${dir} appVersion: ${current} → ${tag}")
   [[ "$DRY_RUN" == true ]] || yq eval -i ".appVersion = \"${tag}\"" "charts/${dir}/Chart.yaml"
+  return 0
 }
 
 # ---------------------------------------------------------------------------
@@ -239,13 +247,14 @@ set_fallback charts/control-plane-api/templates/api/deployment.yaml apiImageTag 
 step "Control-plane App (UI)"
 if set_tag '.["control-plane-app"].controlPlane.components.app.image.tag' "$APP" "control-plane-app"; then
   touch_dir control-plane-app
-  # initContainer and main container share the image; the key-generation hooks
-  # run it too, and their fallback lives in its own file because set_fallback
-  # rewrites every matching var in a file.
-  set_fallback charts/control-plane-app/templates/app/deployment.yaml initImageTag "$APP" || true
-  set_fallback charts/control-plane-app/templates/app/deployment.yaml appImageTag "$APP" || true
-  set_fallback templates/_keygen.tpl appTag "$APP" || true
 fi
+# initContainer and main container share the image; the key-generation hooks run
+# it too, and their fallback lives in its own file because set_fallback rewrites
+# every matching var in a file. Not gated on the values tag, so a stale fallback
+# next to a current tag is still fixed.
+set_fallback charts/control-plane-app/templates/app/deployment.yaml initImageTag "$APP" && touch_dir control-plane-app
+set_fallback charts/control-plane-app/templates/app/deployment.yaml appImageTag "$APP" && touch_dir control-plane-app
+set_fallback templates/_keygen.tpl appTag "$APP" || true
 
 step "Data-plane API"
 if set_tag '.["data-plane-api"].dataPlane.components.api.image.tag' "$DATA_PLANE_API" "data-plane-api"; then
@@ -263,7 +272,8 @@ set_tag '.firewall.gateway.image.tag'        "$FIREWALL" "firewall gateway (subc
 set_tag '.firewall.workerDefaults.image.tag' "$FIREWALL" "firewall workers (subchart)"  charts/firewall/values.yaml && fw_changed=true
 set_fallback charts/firewall/templates/gateway-deployment.yaml gwTag "$FIREWALL" && fw_changed=true
 set_fallback charts/firewall/templates/worker-deployment.yaml  wTag  "$FIREWALL" && fw_changed=true
-if [[ "$fw_changed" == true ]]; then touch_dir firewall; set_app_version firewall "$FIREWALL"; fi
+set_app_version firewall "$FIREWALL" && fw_changed=true
+if [[ "$fw_changed" == true ]]; then touch_dir firewall; fi
 
 # Single-image subcharts: umbrella key, subchart values, appVersion.
 step "Single-image subcharts"
@@ -278,7 +288,8 @@ bump_simple() {
     set_tag "$umbrella_path" "$tag" "$key" && changed=true
   fi
   set_tag '.image.tag' "$tag" "${key} (subchart)" "charts/${dir}/values.yaml" && changed=true
-  if [[ "$changed" == true ]]; then touch_dir "$dir"; set_app_version "$dir" "$tag"; fi
+  set_app_version "$dir" "$tag" && changed=true
+  if [[ "$changed" == true ]]; then touch_dir "$dir"; fi
 }
 bump_simple watchdog                  -                                        watchdog                  "$WATCHDOG"
 bump_simple agentgateway              '.agentgateway.image.tag'                agentgateway              "$AGENTGATEWAY"
@@ -290,7 +301,9 @@ bump_simple alertengine               '.alertengine.image.tag'                 a
 bump_simple clickstack-otel-collector '.["clickstack-otel-collector"].image.tag' clickstack-otel-collector "$CLICKSTACK_COLLECTOR"
 
 step "Infrastructure"
+# No subchart values.yaml: the umbrella key is the only tag, and appVersion follows it.
 set_tag '.clickhouse.image.tag' "$CLICKHOUSE" "clickhouse" && touch_dir clickhouse
+set_app_version clickhouse "$CLICKHOUSE" && touch_dir clickhouse
 set_tag '.infrastructure.redis.image.tag' "$REDIS" "redis (in-cluster)" || true
 set_fallback templates/redis/_helpers.tpl tag "$REDIS" || true
 set_tag '.global.postgresql.image.tag' "$POSTGRES" "postgres (in-cluster)" || true
@@ -314,6 +327,9 @@ if [[ -n "$(yq eval '.["clickstack-ingest-gateway"].image.tag // ""' values.yaml
 fi
 set_tag '.image.tag' "$OTEL_CONTRIB" "otel-collector-contrib (ingest gateway subchart)" \
   charts/clickstack-ingest-gateway/values.yaml || true
+# The ingest gateway falls back to appVersion when image.tag is empty, and it is
+# the version label. As in the workflow, its chart version is not bumped.
+set_app_version clickstack-ingest-gateway "$OTEL_CONTRIB" || true
 
 # otel-collector-contrib fallback is an inline `default "X.Y.Z"`, not a $var.
 if [[ -n "$OTEL_CONTRIB" ]] && grep -q 'opentelemetry-collector-contrib' templates/otel-collector/deployment.yaml 2>/dev/null; then
