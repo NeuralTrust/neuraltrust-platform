@@ -145,8 +145,9 @@ assert_not_contains "$out36" 'component: secrets-generator' \
   "dedicated: generator.enabled=false renders no generator Job"
 out36_gen1="$TMP/scenario-dedicated-generator-1.yaml"
 out36_gen2="$TMP/scenario-dedicated-generator-2.yaml"
-render_dedicated "$out36_gen1" --set global.secrets.generator.enabled=auto
-render_dedicated "$out36_gen2" --set global.secrets.generator.enabled=auto
+# The chart itself, not the fixed-key copy, as in scenario 21.
+CHART_DIR="$SOURCE_CHART_DIR" render_dedicated "$out36_gen1" --set global.secrets.generator.enabled=auto
+CHART_DIR="$SOURCE_CHART_DIR" render_dedicated "$out36_gen2" --set global.secrets.generator.enabled=auto
 assert_contains "$out36_gen1" 'component: secrets-generator' \
   "dedicated: generator.enabled=auto renders the generator Job"
 if ! cmp -s "$out36_gen1" "$out36_gen2"; then

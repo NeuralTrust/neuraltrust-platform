@@ -379,11 +379,13 @@ gen_shapes=(
   "hybrid-opt-in|-f $CHART_DIR/values-required.yaml --set global.secrets.generator.enabled=true"
   "dedicated|-f $CHART_DIR/values-dedicated.yaml.example --set global.secrets.generator.enabled=auto"
 )
+# The chart itself, not the fixed-key copy: a key generated on every render must
+# still make the two renders differ.
 for shape in "${gen_shapes[@]}"; do
   label="${shape%%|*}"
   read -r -a gargs <<< "${shape#*|}"
-  helm template test "$CHART_DIR" --namespace neuraltrust "${gargs[@]}" > "$TMP/gen-$label-1.yaml"
-  helm template test "$CHART_DIR" --namespace neuraltrust "${gargs[@]}" > "$TMP/gen-$label-2.yaml"
+  helm template test "$SOURCE_CHART_DIR" --namespace neuraltrust "${gargs[@]}" > "$TMP/gen-$label-1.yaml"
+  helm template test "$SOURCE_CHART_DIR" --namespace neuraltrust "${gargs[@]}" > "$TMP/gen-$label-2.yaml"
   if ! cmp -s "$TMP/gen-$label-1.yaml" "$TMP/gen-$label-2.yaml"; then
     red "FAIL - secrets generator ($label): two renders differ, so ArgoCD would rotate these:"
     diff "$TMP/gen-$label-1.yaml" "$TMP/gen-$label-2.yaml" | grep '^<' | head -10

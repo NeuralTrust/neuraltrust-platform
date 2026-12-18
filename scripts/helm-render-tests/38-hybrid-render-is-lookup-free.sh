@@ -14,8 +14,9 @@ suite_full || exit 0
 blue "==> Scenario 38: hybrid with the generator renders the same twice (no lookup in redis-secrets or its checksum)"
 out38a="$TMP/hybrid-gen-a.yaml"
 out38b="$TMP/hybrid-gen-b.yaml"
-render_default "$out38a" --set global.secrets.generator.enabled=true
-render_default "$out38b" --set global.secrets.generator.enabled=true
+# The chart itself, not the fixed-key copy, as in scenario 21.
+CHART_DIR="$SOURCE_CHART_DIR" render_default "$out38a" --set global.secrets.generator.enabled=true
+CHART_DIR="$SOURCE_CHART_DIR" render_default "$out38b" --set global.secrets.generator.enabled=true
 if ! diff -q "$out38a" "$out38b" >/dev/null; then
   red "FAIL: hybrid + generator: two renders are byte-identical"
   diff "$out38a" "$out38b" | head -20 | while IFS= read -r line; do red "  > $line"; done
