@@ -31,6 +31,13 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
   unrelated template error. It now fails with `this chart needs Helm 3.10.0 or
   later`. The documented minimum was Helm 3.8, which was never enough.
 
+### Fixed
+
+- **In `deploymentMode: dedicated`, the watchdog sends OTLP to
+  `global.clickstack.endpoint`,** with the platform Secret's optional
+  `OTEL_EXPORTER_OTLP_HEADERS`, as the products do. Before, it pointed at the
+  egress collector, which dedicated mode does not render.
+
 ## [v4.13.1] — 2026-12-16
 
 ### Changed
