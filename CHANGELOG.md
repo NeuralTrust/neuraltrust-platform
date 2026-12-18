@@ -4,6 +4,19 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Fixed
+
+- **Hybrid and dedicated planes send usage records.** In hybrid and dedicated
+  mode the TrustGate and TrustGuard data planes now run with
+  `USAGE_RECORDS_ENABLED: "true"`, so they emit `usage.1.record` logs on the
+  same OTLP path their request metadata already takes (hybrid: the local
+  `clickstack-egress-collector`). Both binaries default it to off, and
+  NeuralTrust meters these planes only from these records, so until now their
+  tenants' usage and billing read zero. No values change is needed: upgrading
+  the chart is enough, and rolls the TrustGate and TrustGuard pods once. Usage
+  from before the upgrade is not recovered. External (on-prem) renders are
+  unchanged.
+
 ## [v4.13.1] — 2026-12-16
 
 ### Changed
