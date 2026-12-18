@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.14.0] — 2026-12-18
+
 ### Added
 
 - **An opt-in preflight check for plain Helm, Flux and Argo CD
