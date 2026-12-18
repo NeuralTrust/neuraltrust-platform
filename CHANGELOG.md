@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.13.3] — 2026-12-18
+
 ### Fixed
 
 - **Hybrid and dedicated planes send usage records.** In hybrid and dedicated
