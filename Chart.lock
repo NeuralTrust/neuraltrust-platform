@@ -13,10 +13,10 @@ dependencies:
   version: 0.1.93
 - name: agentgateway
   repository: file://./charts/agentgateway
-  version: 0.1.106
+  version: 0.1.107
 - name: trustguard
   repository: file://./charts/trustguard
-  version: 0.1.87
+  version: 0.1.88
 - name: dataagent
   repository: file://./charts/dataagent
   version: 0.1.28
@@ -41,5 +41,5 @@ dependencies:
 - name: watchdog
   repository: file://./charts/watchdog
   version: 0.3.45
-digest: sha256:de72fd476f2619d19a46a6eda6a5dd52103828624b56b0bd2b6da60bf067c319
-generated: "2026-12-18T14:56:48.025435+01:00"
+digest: sha256:5bf48666904a32b3e38254c9d45a58a43b0712a3f2e799a680689a09b7c260c0
+generated: "2026-12-18T16:27:51.610572+01:00"
