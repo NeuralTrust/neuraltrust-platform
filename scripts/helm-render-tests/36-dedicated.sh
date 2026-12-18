@@ -154,8 +154,9 @@ assert_not_contains "$out36" 'component: secrets-generator' \
   "dedicated: generator.enabled=false renders no generator Job"
 out36_gen1="$TMP/scenario-dedicated-generator-1.yaml"
 out36_gen2="$TMP/scenario-dedicated-generator-2.yaml"
-render_dedicated "$out36_gen1" --set global.secrets.generator.enabled=auto
-render_dedicated "$out36_gen2" --set global.secrets.generator.enabled=auto
+# The chart itself, not the fixed-key copy, as in scenario 21.
+CHART_DIR="$SOURCE_CHART_DIR" render_dedicated "$out36_gen1" --set global.secrets.generator.enabled=auto
+CHART_DIR="$SOURCE_CHART_DIR" render_dedicated "$out36_gen2" --set global.secrets.generator.enabled=auto
 assert_contains "$out36_gen1" 'component: secrets-generator' \
   "dedicated: generator.enabled=auto renders the generator Job"
 if ! cmp -s "$out36_gen1" "$out36_gen2"; then
@@ -164,6 +165,42 @@ if ! cmp -s "$out36_gen1" "$out36_gen2"; then
   exit 1
 fi
 green "ok  - dedicated: two renders with the generator on are byte-identical"
+
+# Watchdog. dedicated renders no egress collector, so watchdog follows
+# the products: OTLP to global.clickstack.endpoint (as its signal-neutral base)
+# and the optional auth header from the platform Secret. Hybrid keeps the egress
+# collector (scenario 10) and external keeps the in-release collector (scenario 6).
+out36_wd="$TMP/scenario-dedicated-watchdog.yaml"
+render_dedicated "$out36_wd" --set watchdog.enabled=true
+assert_env_value "$out36_wd" neuraltrust-watchdog watchdog OTEL_EXPORTER_OTLP_ENDPOINT \
+  'http://clickstack-collector.otel.svc.cluster.local:4318' \
+  "dedicated watchdog: OTLP goes straight to the cluster's collector"
+assert_env_value "$out36_wd" neuraltrust-watchdog watchdog OTEL_EXPORTER_OTLP_HEADERS \
+  'secretKeyRef:trustgate-abc-credentials/OTEL_EXPORTER_OTLP_HEADERS' \
+  "dedicated watchdog: the collector auth header comes from the platform Secret"
+assert_not_contains "$out36_wd" 'clickstack-egress-collector' \
+  "dedicated watchdog: never points at the egress collector dedicated does not render"
+out36_wd_guard="$TMP/scenario-dedicated-watchdog-trustguard.yaml"
+render_dedicated "$out36_wd_guard" --set watchdog.enabled=true \
+  --set global.products.trustgate=false --set global.products.trustguard=true \
+  --set global.clickstack.endpoint=http://clickstack-collector.otel.svc.cluster.local:4318/ \
+  --set trustguard.configSync.existingSecret.name=trustguard-abc-credentials \
+  --set trustguard.ingress.dataPlane.host=acme.guard.dev.example.com \
+  --set trustguard.firewall.jwtExistingSecret.name=trustguard-abc-credentials
+assert_env_value "$out36_wd_guard" neuraltrust-watchdog watchdog OTEL_EXPORTER_OTLP_ENDPOINT \
+  'http://clickstack-collector.otel.svc.cluster.local:4318' \
+  "dedicated trustguard watchdog: same collector, trailing slash trimmed"
+out36_wd_override="$TMP/scenario-dedicated-watchdog-override.yaml"
+render_dedicated "$out36_wd_override" --set watchdog.enabled=true \
+  --set watchdog.telemetry.otlp.endpoint=https://otel.example.com:4318
+assert_env_value "$out36_wd_override" neuraltrust-watchdog watchdog OTEL_EXPORTER_OTLP_ENDPOINT \
+  'https://otel.example.com:4318' \
+  "dedicated watchdog: an explicit otlp.endpoint still wins"
+assert_env_value "$out36_wd_override" neuraltrust-watchdog watchdog OTEL_EXPORTER_OTLP_HEADERS ABSENT \
+  "dedicated watchdog: no platform Secret header on an operator's own endpoint"
+dedicated_fails_with "watchdog.telemetry.otlp.headers is only supported with global.deploymentMode=external or saas" \
+  "dedicated watchdog: a static otlp.headers value fails the render" \
+  --set watchdog.enabled=true --set watchdog.telemetry.otlp.headers='authorization=test-token'
 
 dedicated_fails_with "exactly one of global.products.trustgate and global.products.trustguard" \
   "dedicated: refuses two products in one plane" --set global.products.trustguard=true

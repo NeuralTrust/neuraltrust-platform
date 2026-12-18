@@ -281,7 +281,7 @@ global:
   `global.postgresql.existingSecret.name` set, because the DataAgent readiness
   check otherwise reads the cluster. saas mode refuses the flag.
 - It renders the chart next to it by default; `--chart oci://… --version X`
-  renders a published one. Needs bash 3.2 or later, helm 3.8+, yq v4
+  renders a published one. Needs bash 3.2 or later, helm 3.10 or later, yq v4
   ([mikefarah/yq](https://github.com/mikefarah/yq)), openssl, and kubectl for
   `apply`. Runs on macOS, Linux, and Windows (Git Bash or WSL).
 - `./create-secrets.sh --help` lists every option.

@@ -30,14 +30,17 @@ jobs:
           version: v3.21.3
       - name: Diff against the merge base
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ github.token }}
         # Labels are read live, not from the event: a re-run replays the original
         # event, so a label added after the failure would otherwise never count.
+        # The base is the base branch as fetched now, not the event's base.sha:
+        # GitHub can keep reporting the base the PR was opened on, so a branch
+        # that has since merged main would be charged with main's own changes.
         run: |
           LABELS="$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json labels --jq '[.labels[].name] | join(",")')"
-          ruby scripts/render-diff.rb "$(git merge-base "$BASE_SHA" HEAD)" \
+          ruby scripts/render-diff.rb "$(git merge-base "origin/${BASE_REF}" HEAD)" \
             --labels "$LABELS" --summary summary.md || status=$?
           tee -a "$GITHUB_STEP_SUMMARY" < summary.md
           if [ "${status:-0}" -ne 0 ]; then

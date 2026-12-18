@@ -19,7 +19,11 @@ case "$HELM_SUITE" in
 esac
 suite_full() { [[ "$HELM_SUITE" == full ]]; }
 
-CHART_DIR="."
+# The chart the scenarios render: the copy with fixed keys when
+# test-helm-render.sh made one, otherwise the chart itself. SOURCE_CHART_DIR is
+# always the chart itself, for checks that need its real key generation.
+SOURCE_CHART_DIR="."
+CHART_DIR="${HELM_RENDER_CHART:-$SOURCE_CHART_DIR}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 

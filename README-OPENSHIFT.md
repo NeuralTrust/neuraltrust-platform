@@ -8,7 +8,7 @@ only what differs on OpenShift — follow the
 ## Prerequisites
 
 - OpenShift 4.10+
-- Helm 3.2+ (3.8+ for OCI installs)
+- Helm 3.10 or later
 - `oc` access to the target project
 - the NeuralTrust registry pull secret in the release namespace
 - a wildcard domain such as `apps.example.com`

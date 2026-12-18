@@ -10,7 +10,7 @@ dependencies:
   version: 0.1.31
 - name: control-plane-app
   repository: file://./charts/control-plane-app
-  version: 0.1.92
+  version: 0.1.93
 - name: agentgateway
   repository: file://./charts/agentgateway
   version: 0.1.107
@@ -37,9 +37,9 @@ dependencies:
   version: 0.1.28
 - name: firewall
   repository: file://./charts/firewall
-  version: 2.2.14
+  version: 2.2.15
 - name: watchdog
   repository: file://./charts/watchdog
-  version: 0.3.44
-digest: sha256:8003e85f78f0bab4acf54e96969ad10ae48309a8abb04809deb2523c76c4c26b
-generated: "2026-12-18T15:27:38.804443+01:00"
+  version: 0.3.45
+digest: sha256:5bf48666904a32b3e38254c9d45a58a43b0712a3f2e799a680689a09b7c260c0
+generated: "2026-12-18T16:27:51.610572+01:00"

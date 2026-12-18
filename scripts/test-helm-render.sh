@@ -15,10 +15,16 @@
 #
 # The scenarios live in scripts/helm-render-tests/, one file per scenario group
 # with the shared helpers in lib.sh; a file outside compat starts with
-# `suite_full || exit 0`. The files share no state, so they run in parallel —
-# most of a render is the chart generating RSA keys, which makes the suite
-# CPU-bound. HELM_RENDER_JOBS caps the parallelism (default: one per CPU).
-# Each file stops at its first failed assertion; the run fails if any file does.
+# `suite_full || exit 0`. The files share no state, so they run in parallel;
+# HELM_RENDER_JOBS caps the parallelism (default: one per CPU). Each file stops
+# at its first failed assertion; the run fails if any file does.
+#
+# The scenarios render a copy of the chart whose RSA key generation uses keys
+# made once per run (helm-render-tests/fixed-keys.rb). Generating them is most
+# of a real render's CPU, about ten times the rest. Checks that two renders are
+# byte-identical render the chart itself ($SOURCE_CHART_DIR), so a value that
+# rotates on every render still fails them. HELM_RENDER_REAL_KEYS=1 renders the
+# chart itself everywhere.
 
 source "$(dirname "$0")/helm-render-tests/lib.sh"
 export HELM_SUITE
@@ -45,6 +51,14 @@ helm dependency build "$CHART_DIR" >/dev/null 2>&1 \
 helm lint "$CHART_DIR" -f "$CHART_DIR/values-required.yaml" \
   "${CLICKSTACK_DEFAULT_ARGS[@]}" >/dev/null
 green "ok  - helm lint passes"
+
+if [[ "${HELM_RENDER_REAL_KEYS:-0}" != 1 ]]; then
+  HELM_RENDER_CHART="$TMP/chart"
+  rsync -a --exclude .git --exclude 'charts/*.tgz' "$CHART_DIR/" "$HELM_RENDER_CHART/"
+  ruby "$SCENARIO_DIR/fixed-keys.rb" "$HELM_RENDER_CHART"
+  helm dependency build "$HELM_RENDER_CHART" >/dev/null
+  export HELM_RENDER_CHART
+fi
 
 # Largest file first, so the slowest group never starts last: a file's size
 # tracks how many renders it makes closely enough for that.

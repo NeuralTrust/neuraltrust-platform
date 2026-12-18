@@ -1,0 +1,324 @@
+{{- /*
+global.preflight: before an install or upgrade, check from inside the cluster
+that the pods can reach what the release dials outside it and log in to the
+datastores it does not run itself. Off by default; ntctl runs the same checks
+on its own.
+
+The Job runs `ntctl probe` from the ntctl image, which plans the checks exactly
+as `ntctl preflight` does: from the workloads as this chart renders them. So the
+Job carries them, in NTCTL_RELEASE, rendered by the chart's own templates below
+and cut down to what the checks read:
+  - each workload's containers: image, volume mounts, envFrom, and only the
+    variables that name a datastore or a control-plane address;
+  - the ConfigMaps and Secrets they read, with only those keys. A password in a
+    Secret the chart renders is kept as an empty value, which says "read it
+    from the cluster";
+  - the names of the chart's in-cluster datastore Services, which are left out.
+NTCTL_RELEASE holds no credential. The Secret keys the workloads read their
+datastore settings from are mounted under /etc/ntctl/secrets/<secret>/<key>,
+optionally: a Secret that is not in the namespace yet is reported as not
+checked, as ntctl does.
+
+The templates below are every one that renders a workload with a datastore or
+control-plane connection, or a ConfigMap or Secret one reads. A template that
+renders a new one must be added here, or its connection goes unchecked. ntctl's
+TestPreflightHookMatchesPreflight, run by the chart's CI, compares the result
+with `ntctl preflight` for every example.
+*/ -}}
+{{- $pf := default dict (default dict .Values.global).preflight }}
+{{- if $pf.enabled }}
+{{- $img := default dict $pf.image }}
+{{- /* The variables ntctl's datastore families read (manifest.families), and
+       POSTGRES_AUTH_MODE, which the console reads instead of POSTGRES_LOGIN. */}}
+{{- $family := list
+  "DB_HOST" "DB_PORT" "DB_USER" "DB_PASSWORD" "DB_NAME" "DB_SSL_MODE" "POSTGRES_LOGIN"
+  "POSTGRES_HOST" "POSTGRES_PORT" "POSTGRES_USER" "POSTGRES_PASSWORD" "POSTGRES_DB" "POSTGRES_DATABASE" "POSTGRES_SSLMODE" "POSTGRES_SSL"
+  "REDIS_HOST" "REDIS_PORT" "REDIS_USERNAME" "REDIS_PASSWORD" "REDIS_LOGIN" "REDIS_TLS_ENABLED" "REDIS_TLS" "REDIS_TLS_INSECURE_VERIFY" "REDIS_TLS_CA_FILE"
+  "CLICKHOUSE_ADDR" "CLICKHOUSE_USER" "CLICKHOUSE_USERNAME" "CLICKHOUSE_PASSWORD" "CLICKHOUSE_TLS" "CLICKHOUSE_SECURE" "CLICKHOUSE_ENDPOINT" }}
+{{- $keep := concat $family (list "POSTGRES_AUTH_MODE" "CONFIG_SYNC_GRPC_ENDPOINT" "DATABRIDGE_ADDR") }}
+{{- $credential := list "DB_PASSWORD" "POSTGRES_PASSWORD" "REDIS_PASSWORD" "CLICKHOUSE_PASSWORD" }}
+{{- $caVars := list "REDIS_TLS_CA_FILE" }}
+
+{{- /* Render the sources. */}}
+{{- $docs := list }}
+{{- range $f := list "dataagent/instances.yaml" "platform-secrets.yaml" "shared-platform-secret.yaml"
+      "postgresql/service.yaml" "redis/service.yaml" "otel-collector/configmap.yaml" "otel-collector/deployment.yaml" }}
+  {{- $docs = concat $docs (regexSplit "(?m)^---\\s*$" (include (printf "neuraltrust-platform/templates/%s" $f) $) -1) }}
+{{- end }}
+{{- $subcharts := dict
+  "agentgateway" (list "env-configmap.yaml" "secrets.yaml" "control-plane/deployment.yaml" "data-plane/deployment.yaml" "data-plane/mcp.yaml")
+  "trustguard" (list "env-configmap.yaml" "secrets.yaml" "control-plane/deployment.yaml" "data-plane/deployment.yaml")
+  "alertengine" (list "env-configmap.yaml" "secrets.yaml" "api/deployment.yaml" "worker/deployment.yaml")
+  "datacore" (list "env-configmap.yaml" "secrets.yaml" "deployment.yaml")
+  "databridge" (list "configmap.yaml" "deployment.yaml")
+  "control-plane-api" (list "api/otel-configmap.yaml" "api/deployment.yaml")
+  "control-plane-app" (list "app/otel-configmap.yaml" "app/deployment.yaml")
+  "data-plane-api" (list "api/otel-configmap.yaml" "api/deployment.yaml")
+  "firewall" (list "configmap.yaml" "secrets.yaml" "gateway-deployment.yaml" "worker-deployment.yaml")
+  "clickstack-otel-collector" (list "configmap.yaml" "secrets.yaml" "deployment.yaml")
+  "clickstack-ingest-gateway" (list "configmap.yaml" "deployment.yaml")
+  "clickhouse" (list "service.yaml")
+  "watchdog" (list "configmap.yaml" "deployment.yaml") }}
+{{- range $sub, $files := $subcharts }}
+  {{- if hasKey $.Subcharts $sub }}
+    {{- $ctx := index $.Subcharts $sub }}
+    {{- range $f := $files }}
+      {{- $docs = concat $docs (regexSplit "(?m)^---\\s*$" (include (printf "neuraltrust-platform/charts/%s/templates/%s" $sub $f) $ctx) -1) }}
+    {{- end }}
+  {{- end }}
+{{- end }}
+
+{{- /* Sort them. */}}
+{{- $workloads := list }}
+{{- $configMaps := dict }}
+{{- $secrets := dict }}
+{{- $services := list }}
+{{- range $d := $docs }}
+  {{- $o := fromYaml $d }}
+  {{- if and $o (not (hasKey $o "Error")) $o.kind $o.metadata }}
+    {{- $name := $o.metadata.name }}
+    {{- if has $o.kind (list "Deployment" "StatefulSet" "DaemonSet" "Job") }}
+      {{- $workloads = append $workloads $o }}
+    {{- else if eq $o.kind "ConfigMap" }}
+      {{- $_ := set $configMaps $name (default dict $o.data) }}
+    {{- else if eq $o.kind "Secret" }}
+      {{- $data := dict }}
+      {{- /* A null value is no key, as ntctl reads it: IAM leaves the password null. */}}
+      {{- range $k, $v := default dict $o.data }}{{- if kindIs "string" $v }}{{- $_ := set $data $k (b64dec $v) }}{{- end }}{{- end }}
+      {{- range $k, $v := default dict $o.stringData }}{{- if kindIs "string" $v }}{{- $_ := set $data $k $v }}{{- end }}{{- end }}
+      {{- $_ := set $secrets $name $data }}
+    {{- else if eq $o.kind "Service" }}
+      {{- $services = append $services $name }}
+    {{- end }}
+  {{- end }}
+{{- end }}
+
+{{- /* Cut the workloads down, and note which Secret keys they read. */}}
+{{- $release := list }}
+{{- $refs := dict }}{{- /* Secret → key → "credential" | "setting" */}}
+{{- $mounts := dict }}{{- /* Secret → key → true: what the Job mounts */}}
+{{- $usedMaps := dict }}
+{{- range $w := $workloads }}
+  {{- $pod := default dict (default dict $w.spec.template).spec }}
+  {{- $podVolumes := default list $pod.volumes }}
+  {{- $trimmed := dict }}
+  {{- range $field := list "initContainers" "containers" }}
+    {{- $cs := list }}
+    {{- range $c := default list (index $pod $field) }}
+      {{- $env := list }}
+      {{- $caFiles := list }}
+      {{- range $e := default list $c.env }}
+        {{- if has $e.name $keep }}
+          {{- $env = append $env $e }}
+          {{- $ref := default dict (default dict $e.valueFrom).secretKeyRef }}
+          {{- if and $ref.name (has $e.name $family) }}
+            {{- $kind := ternary "credential" "setting" (has $e.name $credential) }}
+            {{- $_ := set $refs $ref.name (merge (default dict (index $refs $ref.name)) (dict $ref.key $kind)) }}
+          {{- end }}
+          {{- $cm := default dict (default dict $e.valueFrom).configMapKeyRef }}
+          {{- if $cm.name }}{{- $_ := set $usedMaps $cm.name true }}{{- end }}
+          {{- if and (has $e.name $caVars) $e.value }}{{- $caFiles = append $caFiles $e.value }}{{- end }}
+        {{- end }}
+      {{- end }}
+      {{- range $ef := default list $c.envFrom }}
+        {{- if $ef.configMapRef }}
+          {{- $_ := set $usedMaps $ef.configMapRef.name true }}
+          {{- range $v := $caVars }}
+            {{- with index (default dict (index $configMaps $ef.configMapRef.name)) $v }}{{- $caFiles = append $caFiles . }}{{- end }}
+          {{- end }}
+        {{- else if $ef.secretRef }}
+          {{- $s := $ef.secretRef.name }}
+          {{- $set := default dict (index $refs $s) }}
+          {{- range $k := $family }}
+            {{- if or (not (hasKey $secrets $s)) (hasKey (index $secrets $s) $k) }}
+              {{- $_ := set $set $k (ternary "credential" (default "setting" (index $set $k)) (has $k $credential)) }}
+            {{- end }}
+          {{- end }}
+          {{- $_ := set $refs $s $set }}
+        {{- end }}
+      {{- end }}
+      {{- /* A CA bundle the container reads from a Secret volume. */}}
+      {{- range $path := $caFiles }}
+        {{- range $m := default list $c.volumeMounts }}
+          {{- $dir := trimSuffix "/" $m.mountPath }}
+          {{- if hasPrefix (printf "%s/" $dir) $path }}
+            {{- $rel := trimPrefix (printf "%s/" $dir) $path }}
+            {{- range $v := $podVolumes }}
+              {{- if and (eq $v.name $m.name) $v.secret }}
+                {{- $key := $rel }}
+                {{- range $it := default list $v.secret.items }}{{- if eq $it.path $rel }}{{- $key = $it.key }}{{- end }}{{- end }}
+                {{- $_ := set $mounts $v.secret.secretName (merge (default dict (index $mounts $v.secret.secretName)) (dict $key true)) }}
+              {{- end }}
+            {{- end }}
+          {{- end }}
+        {{- end }}
+      {{- end }}
+      {{- $cs = append $cs (dict "name" $c.name "image" $c.image "env" $env "envFrom" (default list $c.envFrom) "volumeMounts" (default list $c.volumeMounts)) }}
+    {{- end }}
+    {{- if $cs }}{{- $_ := set $trimmed $field $cs }}{{- end }}
+  {{- end }}
+  {{- $vols := list }}
+  {{- range $v := $podVolumes }}{{- if $v.secret }}{{- $vols = append $vols (dict "name" $v.name "secret" $v.secret) }}{{- end }}{{- end }}
+  {{- if $vols }}{{- $_ := set $trimmed "volumes" $vols }}{{- end }}
+  {{- $release = append $release (dict "apiVersion" $w.apiVersion "kind" $w.kind "metadata" (dict "name" $w.metadata.name) "spec" (dict "template" (dict "spec" $trimmed))) }}
+{{- end }}
+
+{{- /* The ConfigMaps: the settings and addresses the workloads read, and the
+       HTTPS endpoints any collector configuration exports to. */}}
+{{- range $name, $data := $configMaps }}
+  {{- $kept := dict }}
+  {{- range $k, $v := $data }}
+    {{- if and (has $k $keep) (hasKey $usedMaps $name) }}
+      {{- $_ := set $kept $k $v }}
+    {{- else if has $k (list "CONFIG_SYNC_GRPC_ENDPOINT" "DATABRIDGE_ADDR") }}
+      {{- $_ := set $kept $k $v }}
+    {{- else }}
+      {{- $endpoints := regexFindAll "(?m)^\\s*endpoint:\\s*[\"']?https://[^\"'\\s]+" (toString (default "" $v)) -1 }}
+      {{- if $endpoints }}{{- $_ := set $kept $k (join "\n" $endpoints) }}{{- end }}
+    {{- end }}
+  {{- end }}
+  {{- if $kept }}
+    {{- $release = append $release (dict "apiVersion" "v1" "kind" "ConfigMap" "metadata" (dict "name" $name) "data" $kept) }}
+  {{- end }}
+{{- end }}
+
+{{- /* The Secrets the chart renders: a setting as its value, a credential as
+       empty, read from the cluster. Keys read from a Secret the chart does not
+       render, and credentials, are mounted. */}}
+{{- range $s, $keys := $refs }}
+  {{- if hasKey $secrets $s }}
+    {{- $data := index $secrets $s }}
+    {{- $kept := dict }}
+    {{- range $k, $kind := $keys }}
+      {{- if hasKey $data $k }}
+        {{- if eq $kind "credential" }}
+          {{- $_ := set $kept $k "" }}
+          {{- $_ := set $mounts $s (merge (default dict (index $mounts $s)) (dict $k true)) }}
+        {{- else }}
+          {{- $_ := set $kept $k (index $data $k) }}
+        {{- end }}
+      {{- end }}
+    {{- end }}
+    {{- if $kept }}
+      {{- $release = append $release (dict "apiVersion" "v1" "kind" "Secret" "metadata" (dict "name" $s) "stringData" $kept) }}
+    {{- end }}
+  {{- else }}
+    {{- range $k, $_ := $keys }}
+      {{- $_ := set $mounts $s (merge (default dict (index $mounts $s)) (dict $k true)) }}
+    {{- end }}
+  {{- end }}
+{{- end }}
+{{- range $name := $services | uniq }}
+  {{- $release = append $release (dict "apiVersion" "v1" "kind" "Service" "metadata" (dict "name" $name)) }}
+{{- end }}
+
+{{- $stream := list }}
+{{- range $release }}{{- $stream = append $stream (toYaml .) }}{{- end }}
+{{- $ca := include "neuraltrust-platform.controlPlane.caSecretName" . }}
+{{- $caKey := (default dict (default dict .Values.global).customCaCert).key | default "ca.crt" }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: neuraltrust-platform-preflight
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    {{- /* After the secrets generator (-10), so the Secrets it creates are there. */}}
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-5"
+    {{- /* A failed run stays, so its log can be read; the next attempt replaces it. */}}
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+  labels:
+    app.kubernetes.io/name: {{ include "neuraltrust-platform.name" . }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/component: preflight
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: {{ $pf.timeout | default 180 | int }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: preflight
+        {{- with include "neuraltrust-platform.podLabels" (dict "ctx" . "local" (dict) "job" true "identity" false) }}
+        {{- . | nindent 8 }}
+        {{- end }}
+      {{- with include "neuraltrust-platform.podAnnotations" (dict "ctx" . "local" (dict) "job" true) }}
+      annotations:
+        {{- . | nindent 8 }}
+      {{- end }}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- include "neuraltrust-platform.subchart.imagePullSecrets" (dict "global" .Values.global) | nindent 6 }}
+      {{- include "neuraltrust-platform.nodeSelector" (dict "ctx" .) | nindent 6 }}
+      {{- include "neuraltrust-platform.tolerations" (dict "ctx" .) | nindent 6 }}
+      {{- include "neuraltrust-platform.affinity" (dict "ctx" .) | nindent 6 }}
+      {{- include "neuraltrust-platform.hostAliases" (dict "ctx" .) | nindent 6 }}
+      containers:
+        - name: preflight
+          image: {{ include "neuraltrust-platform.image" (dict "repository" $img.repository "tag" $img.tag "global" .Values.global) | quote }}
+          imagePullPolicy: {{ $img.pullPolicy | default "IfNotPresent" }}
+          args:
+            - probe
+            - --report=text
+            - --timeout=10s
+            - --release=env:NTCTL_RELEASE
+            - --secrets-dir=/etc/ntctl/secrets
+            {{- if $ca }}
+            - --ca-file=/etc/ntctl/ca/ca.crt
+            {{- end }}
+          env:
+            - name: NTCTL_RELEASE
+              value: {{ join "\n---\n" $stream | toJson }}
+            {{- include "neuraltrust-platform.proxy-env" . | nindent 12 }}
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 64Mi
+          {{- if or $mounts $ca }}
+          volumeMounts:
+            {{- range $i, $s := keys $mounts | sortAlpha }}
+            - name: secret-{{ $i }}
+              mountPath: /etc/ntctl/secrets/{{ $s }}
+              readOnly: true
+            {{- end }}
+            {{- if $ca }}
+            - name: ca
+              mountPath: /etc/ntctl/ca
+              readOnly: true
+            {{- end }}
+          {{- end }}
+      {{- if or $mounts $ca }}
+      volumes:
+        {{- range $i, $s := keys $mounts | sortAlpha }}
+        - name: secret-{{ $i }}
+          secret:
+            secretName: {{ $s | quote }}
+            optional: true
+            items:
+              {{- range $k := keys (index $mounts $s) | sortAlpha }}
+              - key: {{ $k | quote }}
+                path: {{ $k | quote }}
+              {{- end }}
+        {{- end }}
+        {{- if $ca }}
+        - name: ca
+          secret:
+            secretName: {{ $ca | quote }}
+            items:
+              - key: {{ $caKey | quote }}
+                path: ca.crt
+        {{- end }}
+      {{- end }}
+{{- end }}
