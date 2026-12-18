@@ -220,6 +220,25 @@ global:
   secrets:
     generator:
       enabled: auto
+  # Opt-in check before an install or upgrade with plain Helm, Flux or Argo CD
+  # (a PreSync hook there). A Job checks, from inside the cluster, that the pods
+  # can reach what the release dials outside it (config sync, DataBridge,
+  # telemetry, through global.proxy and the control-plane CA), and reach and log
+  # in to the PostgreSQL, Redis and ClickHouse it does not run itself. A failure
+  # stops the install or upgrade before anything changes and says which step
+  # failed: `kubectl logs job/neuraltrust-platform-preflight`. ntctl runs the
+  # same checks itself, so there is no need for this with ntctl.
+  # A password kept in a Secret the release creates is checked from the next
+  # upgrade on: on a first install that Secret does not exist yet.
+  preflight:
+    enabled: false
+    # The ntctl image, from global.imageRegistry when set.
+    image:
+      repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/ntctl
+      tag: v0.27.0
+      pullPolicy: IfNotPresent
+    # Seconds the Job may run, image pull included.
+    timeout: 180
   # Shared platform Secret (`platform-secrets`) — one home for every
   # cross-service application credential (service-to-service JWT secrets, the
   # app auth secret, encryption keys). Replaces the hand-duplicated per-service
@@ -1056,7 +1075,7 @@ control-plane-app:
         replicas: 2
         image:
           repository: "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/app"
-          tag: "v3.18.2"
+          tag: "v3.19.1"
           pullPolicy: IfNotPresent
         config:
           nodeEnv: production
@@ -1507,7 +1526,7 @@ firewall:
       replicas: 2
       image:
         repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu
-        tag: "v2.61.1"
+        tag: "v2.61.2"
         pullPolicy: IfNotPresent
       resources:
         requests:
@@ -1537,7 +1556,7 @@ firewall:
       image:
         repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu
         # Keep in lockstep with gateway.image.tag.
-        tag: "v2.61.1"
+        tag: "v2.61.2"
         pullPolicy: IfNotPresent
       replicas: 1
       resources:

@@ -4,6 +4,33 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Added
+
+- **An opt-in preflight check for plain Helm, Flux and Argo CD
+  (`global.preflight.enabled`, off by default).** A pre-install and pre-upgrade
+  hook Job runs ntctl's checks from inside the cluster. It checks that the pods
+  can reach what the release dials outside the cluster (config sync,
+  DataBridge, telemetry), through `global.proxy` and
+  `global.controlPlane.caSecretName`. It also checks that they can reach and
+  log in to the PostgreSQL, Redis and ClickHouse the release uses but does not
+  run. A failure stops the install or upgrade before anything changes, and
+  `kubectl logs job/neuraltrust-platform-preflight` names the step that failed.
+  The Job reads the connection settings from the chart's own templates, never
+  a credential: it mounts the Secret keys the workloads read, as optional keys.
+  So a password kept in a Secret the release creates is checked from the next
+  upgrade on. The image is `global.preflight.image` (ntctl), from
+  `global.imageRegistry` when set. With the key unset, nothing renders
+  differently.
+
+### Changed
+
+- **The chart states its minimum versions: Kubernetes 1.23 and Helm 3.10.**
+  `Chart.yaml` sets `kubeVersion: ">=1.23.0-0"`, the first release serving
+  every API the chart renders; provider builds such as `v1.23.17-gke.1100`
+  qualify. Helm older than 3.10 could not render the chart and failed with an
+  unrelated template error. It now fails with `this chart needs Helm 3.10.0 or
+  later`. The documented minimum was Helm 3.8, which was never enough.
+
 ## [v4.13.1] — 2026-12-16
 
 ### Changed

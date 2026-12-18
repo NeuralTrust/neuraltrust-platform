@@ -82,6 +82,10 @@ on:
         description: "postgres tag (e.g. 17.11-alpine). Empty = latest 17.N-alpine minor-version tag from AR (in-cluster postgres + control-plane-api wait initContainer)."
         required: false
         default: ""
+      ntctl_tag:
+        description: "ntctl tag (e.g. v0.27.0) for the opt-in preflight hook (global.preflight). Empty = latest from AR."
+        required: false
+        default: ""
       fetch_latest:
         description: "Fetch latest from Artifact Registry for empty inputs"
         required: false
@@ -205,6 +209,7 @@ jobs:
           # "17-alpine" copy never changes under its name, so matching it made every bump a no-op.
           # Pinned to major 17: a PostgreSQL major upgrade needs a data migration, never an auto-bump.
           POSTGRES=$(resolve_tag "postgres" "${{ inputs.postgres_tag }}" '^17\.[0-9]+-alpine$')
+          NTCTL=$(resolve_tag "ntctl" "${{ inputs.ntctl_tag }}")
 
           echo "control_plane_api=${CONTROL_PLANE_API}" >> "$GITHUB_OUTPUT"
           echo "app=${APP}" >> "$GITHUB_OUTPUT"
@@ -222,6 +227,7 @@ jobs:
           echo "clickhouse=${CLICKHOUSE}" >> "$GITHUB_OUTPUT"
           echo "redis=${REDIS}" >> "$GITHUB_OUTPUT"
           echo "postgres=${POSTGRES}" >> "$GITHUB_OUTPUT"
+          echo "ntctl=${NTCTL}" >> "$GITHUB_OUTPUT"
 
           echo "### Resolved Tags" >> "$GITHUB_STEP_SUMMARY"
           echo "| Image | Tag |" >> "$GITHUB_STEP_SUMMARY"
@@ -242,6 +248,7 @@ jobs:
           echo "| clickhouse-server | \`${CLICKHOUSE:-skipped}\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "| redis-stack-server | \`${REDIS:-skipped}\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "| postgres (in-cluster) | \`${POSTGRES:-skipped}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| ntctl (preflight hook) | \`${NTCTL:-skipped}\` |" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Update values.yaml and template defaults
         id: update
@@ -593,6 +600,12 @@ jobs:
             # Parent template, so no subchart bump; same tag or mirrors pull two.
             update_template_tag "templates/_helpers.tpl" "pgWaitTag" "$TAG"
           fi
+
+          # =============================================
+          # 12. ntctl: the opt-in preflight hook (global.preflight). Parent
+          #     values only, so no subchart bump.
+          # =============================================
+          update_values_tag '.global.preflight.image.tag' "${{ steps.tags.outputs.ntctl }}" "ntctl (preflight hook)" || true
 
           # =============================================
           # Bump chart versions (patch) for changed subcharts + sync dep refs.

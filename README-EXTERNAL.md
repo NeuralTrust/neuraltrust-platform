@@ -25,7 +25,8 @@ your environment. For the default hosted-control-plane path, see the
 
 ## Prerequisites
 
-- A Kubernetes cluster with an ingress controller, and Helm 3.8+ for OCI installs
+- A Kubernetes 1.23 or later cluster with an ingress controller, and Helm 3.10
+  or later. The chart refuses older versions with a message that names them
 - **3 nodes of 8 vCPU / 16 GiB** (`c6i.2xlarge`, `Standard_F8s_v2`,
 `c4-highcpu-8`) with the NeuralTrust-hosted Firewall, the default. With the
 Firewall in-cluster, 4 × 8 vCPU / 32 GiB, or 3 × 8 vCPU / 16 GiB plus 3 L4 GPU

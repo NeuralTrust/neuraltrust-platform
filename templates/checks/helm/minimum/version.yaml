@@ -1,0 +1,19 @@
+{{- /*
+The chart needs Helm 3.10.0 or later. Older releases are built with Go 1.17,
+whose templates evaluate every argument of `and` and `or`, so the chart's
+guards fail with an unrelated template error.
+
+Helm executes the deepest template paths first, so this file sits as deep as
+the deepest subchart template and runs before any of them.
+scripts/helm-render-tests/63-minimum-versions.sh keeps it there. It emits no
+resource. The Kubernetes minimum is kubeVersion in Chart.yaml.
+*/ -}}
+{{- $helm := "" -}}
+{{- if .Capabilities.HelmVersion -}}
+  {{- $helm = .Capabilities.HelmVersion.Version | default "" | toString -}}
+{{- end -}}
+{{- if $helm -}}
+  {{- if semverCompare "<3.10.0-0" $helm -}}
+    {{- fail (printf "this chart needs Helm 3.10.0 or later; you are running Helm %s. Upgrade Helm, or install with ntctl, which embeds its own." $helm) -}}
+  {{- end -}}
+{{- end -}}

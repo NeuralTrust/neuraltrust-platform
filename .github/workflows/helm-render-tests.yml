@@ -62,3 +62,39 @@ jobs:
       - name: docs/sizing.md matches the rendered requests
         if: matrix.suite == 'full'
         run: bash scripts/test-sizing-doc.sh
+
+  # The preflight hook (templates/preflight/job.yaml) lists the templates whose
+  # connections it checks. ntctl's cross-check, at the tag the hook runs, fails
+  # when a workload, endpoint or datastore the chart renders is missing from it
+  # or read differently than `ntctl preflight` reads it.
+  preflight-hook:
+    name: preflight hook matches ntctl
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: chart
+      - uses: azure/setup-helm@v4
+        with:
+          version: v4.2.3
+      - name: Build chart dependencies
+        run: helm dependency build chart
+      - name: ntctl tag the hook runs
+        id: ntctl
+        run: |
+          tag=$(ruby -ryaml -e 'puts YAML.load_file("chart/values.yaml").dig("global", "preflight", "image", "tag")')
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: NeuralTrust/ntctl
+          ref: ${{ steps.ntctl.outputs.tag }}
+          path: ntctl
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: ntctl/go.mod
+          cache-dependency-path: ntctl/go.sum
+      - name: Cross-check
+        working-directory: ntctl
+        env:
+          NTCTL_HOOK_CHART: ${{ github.workspace }}/chart
+        run: go test ./cmd/ntctl/ -run TestPreflightHookMatchesPreflight -count=1 -v
