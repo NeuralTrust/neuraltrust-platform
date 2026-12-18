@@ -10,7 +10,8 @@
 {{- $obs := default dict (default dict .Values.global).observability -}}
 {{- $tenantID := default $obs.tenantId .Values.telemetry.tenantId -}}
 {{- /* OTLP resolution: explicit override wins; else ClickStack by
-       deploymentMode (external collector or hybrid egress). Signal-neutral
+       deploymentMode (external collector, dedicated cluster collector or
+       hybrid egress). Signal-neutral
        :4318 base only. */ -}}
 {{- $otlpEndpoint := .Values.telemetry.otlp.endpoint -}}
 {{- /* A static OTLP auth header is only for the customer's own
@@ -18,9 +19,16 @@
        only through the DataAgent egress collector, whose token comes from the
        DataAgent enrolment, so no static header may ride on that path. */ -}}
 {{- if and .Values.telemetry.otlp.headers (ne (include "neuraltrust-platform.isExternal" .) "true") -}}
-{{- fail "watchdog.telemetry.otlp.headers is only supported with global.deploymentMode=external or saas. In hybrid and dedicated mode watchdog carries no static OTLP auth header (hybrid sends through the DataAgent egress collector, which authenticates with the DataAgent enrolment): unset watchdog.telemetry.otlp.headers." -}}
+{{- fail "watchdog.telemetry.otlp.headers is only supported with global.deploymentMode=external or saas. In hybrid and dedicated mode watchdog carries no static OTLP auth header (hybrid sends through the DataAgent egress collector, which authenticates with the DataAgent enrolment; dedicated reads OTEL_EXPORTER_OTLP_HEADERS from the platform Secret, as the products do): unset watchdog.telemetry.otlp.headers." -}}
 {{- end -}}
 {{- $useClickstackHeaders := false -}}
+{{- /* dedicated renders no egress collector: OTLP goes straight to the
+       cluster's collector, global.clickstack.endpoint, with the optional auth
+       header from the platform Secret, the same rule as the products
+       (neuraltrust-platform.clickstack.dedicatedOtlpEnv). isHybrid is true for
+       dedicated, so this is checked before the hybrid egress branch. */ -}}
+{{- $isDedicated := eq (include "neuraltrust-platform.isDedicated" .) "true" -}}
+{{- $useDedicatedHeaders := false -}}
 {{- /* Hybrid egress detection uses global.products (visible in the subchart
        scope). clickstackEgress.enabled also requires agentgateway/trustguard
        values that are only injected into the umbrella ConfigMap wrap. */ -}}
@@ -35,6 +43,9 @@
 {{- if eq (include "neuraltrust-platform.isExternal" .) "true" -}}
 {{- $otlpEndpoint = include "neuraltrust-platform.clickstack.externalOtlpHTTPBaseEndpoint" . -}}
 {{- $useClickstackHeaders = true -}}
+{{- else if $isDedicated -}}
+{{- $otlpEndpoint = (default dict (default dict .Values.global).clickstack).endpoint | default "" | toString | trimSuffix "/" -}}
+{{- $useDedicatedHeaders = true -}}
 {{- else if $hybridEgress -}}
 {{- $otlpEndpoint = include "neuraltrust-platform.clickstackEgress.otlpHTTPBaseEndpoint" . -}}
 {{- end -}}
@@ -129,6 +140,8 @@ spec:
               value: {{ .Values.telemetry.otlp.headers | quote }}
             {{- else if $useClickstackHeaders }}
             {{- include "neuraltrust-platform.clickstack.externalOtlpHeadersEnv" . | nindent 12 }}
+            {{- else if $useDedicatedHeaders }}
+            {{- include "neuraltrust-platform.clickstack.dedicatedOtlpHeadersEnv" . | nindent 12 }}
             {{- end }}
             {{- if or .Values.server.authToken.value .Values.server.authToken.existingSecret }}
             - name: WATCHDOG_API_TOKEN
