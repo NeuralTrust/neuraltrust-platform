@@ -117,6 +117,15 @@ assert_contains "$out36_guard" 'TRUSTGUARD_V2_REDIS_KEY_PREFIX: "dp-abc:"' \
   "dedicated trustguard: v2 Redis keys are prefixed with the plane's namespace"
 assert_contains "$out36_guard" 'REDIS_EVENTS_CHANNEL: "dp-abc:collector_events"' \
   "dedicated trustguard: cache events use the plane's own channel"
+# Dedicated planes are NeuralTrust-hosted and billed: both emit usage records.
+_doc="$TMP/36-dedicated-agentgateway-env.yaml"
+document_named_kind "$out36" ConfigMap agentgateway-env-vars "$_doc"
+assert_contains "$_doc" 'USAGE_RECORDS_ENABLED: "true"' \
+  "dedicated: TrustGate emits usage records"
+_doc="$TMP/36-dedicated-trustguard-env.yaml"
+document_named_kind "$out36_guard" ConfigMap trustguard-env-vars "$_doc"
+assert_contains "$_doc" 'USAGE_RECORDS_ENABLED: "true"' \
+  "dedicated trustguard: TrustGuard emits usage records"
 for _shape in "$out36_hybrid" "$out36_saas"; do
   assert_not_contains "$_shape" 'TRUSTGUARD_V2_REDIS_KEY_PREFIX|REDIS_EVENTS_CHANNEL' \
     "non-dedicated: TrustGuard keeps its unscoped Redis keys and channel"
