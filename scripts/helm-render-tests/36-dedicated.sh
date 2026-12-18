@@ -166,7 +166,7 @@ if ! cmp -s "$out36_gen1" "$out36_gen2"; then
 fi
 green "ok  - dedicated: two renders with the generator on are byte-identical"
 
-# Watchdog (AUT-1532). dedicated renders no egress collector, so watchdog follows
+# Watchdog. dedicated renders no egress collector, so watchdog follows
 # the products: OTLP to global.clickstack.endpoint (as its signal-neutral base)
 # and the optional auth header from the platform Secret. Hybrid keeps the egress
 # collector (scenario 10) and external keeps the in-release collector (scenario 6).
