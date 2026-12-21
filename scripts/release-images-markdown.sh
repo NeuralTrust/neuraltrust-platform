@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Markdown table of default container images for GitHub Release notes.
-# Called from .github/workflows/publish-chart.yml after auto-release creates the tag.
+# Called by the chart publish after auto-release creates the tag, and by the
+# image vulnerability report.
 # Reads umbrella values.yaml plus subchart defaults.
 #
 # v2-only: v1 (TrustGate/Kafka) is maintained on the v1.14.x release line and is

@@ -1,0 +1,54 @@
+# Tells the release side that Auto Release finished, so it can publish the
+# chart. It only says "something changed": the receiver ignores the payload and
+# reads the latest release from the GitHub API itself, so a spurious or forged
+# dispatch can at most re-check what is already published.
+#
+# Runs in the `dispatch` environment (deployment branch: main), which holds
+# DISPATCH_APP_ID and DISPATCH_APP_PRIVATE_KEY (a GitHub App that can only send
+# repository dispatches to the receiver) and DEPLOY_REPOSITORY (the receiver's
+# name). Pull requests never reach these secrets.
+
+name: Notify deploy
+
+on:
+  # Safe here: nothing from the triggering run is checked out or read (only
+  # its conclusion and event), and the receiver ignores the payload.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: [Auto Release]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: notify-deploy
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  dispatch:
+    name: Dispatch
+    if: >-
+      github.repository_owner == 'NeuralTrust' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: dispatch
+    permissions: {}
+    steps:
+      - name: Dispatch token
+        id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.DISPATCH_APP_ID }}
+          private-key: ${{ secrets.DISPATCH_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ secrets.DEPLOY_REPOSITORY }}
+          # repository_dispatch needs contents:write and nothing else.
+          permission-contents: write
+
+      - name: Send
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          REPO: ${{ github.repository_owner }}/${{ secrets.DEPLOY_REPOSITORY }}
+        run: gh api -X POST "repos/${REPO}/dispatches" -f event_type=platform-release
