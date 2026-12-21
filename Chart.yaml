@@ -2,7 +2,7 @@ apiVersion: v2
 name: neuraltrust-platform
 description: NeuralTrust platform Helm chart (v2 hybrid + external)
 type: application
-version: 4.14.0
+version: 4.14.1
 appVersion: "2.0.0"
 # autoscaling/v2 (HorizontalPodAutoscaler) is the newest API the chart renders.
 # The -0 admits provider builds such as v1.30.4-gke.1348000.
