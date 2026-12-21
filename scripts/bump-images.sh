@@ -2,7 +2,7 @@
 #
 # Bump NeuralTrust image tags in this chart, locally.
 #
-# Local twin of .github/workflows/bump-images.yml: same registry, same tag
+# Local twin of the maintainers' image-bump workflow: same registry, same tag
 # filters, same value paths, same template fallbacks, same chart-version rules —
 # so running this and running the workflow produce the same diff.
 #

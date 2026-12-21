@@ -8,7 +8,7 @@ request.
 
 ```
 - [ ] scripts/release-images-markdown.sh: emit_row for every default image
-- [ ] .github/workflows/bump-images.yml: input, resolve_tag, bump step, summary row
+- [ ] scripts/bump-images.sh: resolve, set_tag (maintainers mirror it in the image-bump workflow)
 - [ ] a scenario in scripts/helm-render-tests/ (enable and disable, stable name, pull secret)
 - [ ] Chart.yaml dependency, with a condition for an optional subchart
 - [ ] CHANGELOG.md [Unreleased]; README component table if users see it
@@ -22,10 +22,10 @@ When it applies:
 | should be probed or healed | a check in `charts/watchdog/values.yaml` |
 | needs pre-created Secrets | `create-secrets.sh`, the Secret templates, `SECRETS.md` |
 | is an optional add-on | a `values-*.yaml.example` |
-| has non-semver image tags | a `tag_pattern` for `resolve_tag` in `bump-images.yml` |
+| has non-semver image tags | a tag pattern for `resolve` in `scripts/bump-images.sh` |
 
-`publish-chart.yml` calls `release-images-markdown.sh`, so do not list images
-there.
+The release notes and the image vulnerability report both read
+`release-images-markdown.sh`, so do not list images anywhere else.
 
 A new subchart gets an unprefixed root key (`foo:`), a fixed `fullnameOverride`,
 an image helper and the shared pull-secret helper (see

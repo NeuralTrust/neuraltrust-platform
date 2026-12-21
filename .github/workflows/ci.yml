@@ -1,6 +1,6 @@
 # CI pipeline for PRs targeting main
 # Runs: AI code review → SAST (Trivy IaC/config + Gitleaks) → auto-approve
-# Existing create-release.yml and publish-chart.yml handle releases separately
+# Releases are cut by auto-release.yml on merge to main.
 
 name: CI
 
@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   security:
-    uses: NeuralTrust/workflows/.github/workflows/sast.yml@main
+    uses: NeuralTrust/workflows-oss/.github/workflows/sast.yml@v1.0.0
     with:
       scan_type: config
 
