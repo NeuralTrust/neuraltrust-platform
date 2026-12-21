@@ -33,7 +33,7 @@ dependencies:
       - v2
   # Control-plane App/UI — external only.
   - name: control-plane-app
-    version: 0.1.93
+    version: 0.1.94
     repository: file://./charts/control-plane-app
     tags:
       - neuraltrust
@@ -41,14 +41,14 @@ dependencies:
   # TrustGate (values: agentgateway; K8s: agentgateway-*). Hybrid gated by
   # global.products.trustgate.
   - name: agentgateway
-    version: 0.1.107
+    version: 0.1.108
     repository: file://./charts/agentgateway
     tags:
       - neuraltrust
       - v2
   # TrustGuard. Hybrid gated by global.products.trustguard.
   - name: trustguard
-    version: 0.1.88
+    version: 0.1.89
     repository: file://./charts/trustguard
     tags:
       - neuraltrust
@@ -62,7 +62,7 @@ dependencies:
       - v2
   # DataCore — v2 external only.
   - name: datacore
-    version: 0.1.46
+    version: 0.1.47
     repository: file://./charts/datacore
     tags:
       - neuraltrust
@@ -91,7 +91,7 @@ dependencies:
       - v2
   # AlertEngine — v2 external only.
   - name: alertengine
-    version: 0.1.28
+    version: 0.1.29
     repository: file://./charts/alertengine
     tags:
       - neuraltrust
@@ -99,7 +99,7 @@ dependencies:
   # Firewall is part of TrustGuard. Templates follow the TrustGuard product
   # gate in both modes (opt-in in hybrid, opt-out in external).
   - name: firewall
-    version: 2.2.15
+    version: 2.2.16
     repository: file://./charts/firewall
     tags:
       - neuraltrust
