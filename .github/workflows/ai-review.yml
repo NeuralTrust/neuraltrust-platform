@@ -25,7 +25,7 @@ jobs:
   ai-review:
     # Pinned to a release tag, which a ruleset keeps from moving: the shared
     # workflow receives the API key and the App private key.
-    uses: NeuralTrust/workflows-oss/.github/workflows/ai-review.yml@v1.0.0
+    uses: NeuralTrust/workflows-oss/.github/workflows/ai-review.yml@v1.1.0
     with:
       plugin_ref: review-v0.1.6
       mode: enforce

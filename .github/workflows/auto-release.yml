@@ -35,7 +35,7 @@ permissions:
 
 jobs:
   release:
-    uses: NeuralTrust/workflows-oss/.github/workflows/ai-release-bump.yml@v1.0.0
+    uses: NeuralTrust/workflows-oss/.github/workflows/ai-release-bump.yml@v1.1.0
     with:
       version_update_script: |
         sed -i 's/^version: .*/version: '"$VERSION"'/' Chart.yaml

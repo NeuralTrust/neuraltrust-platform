@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   security:
-    uses: NeuralTrust/workflows-oss/.github/workflows/sast.yml@v1.0.0
+    uses: NeuralTrust/workflows-oss/.github/workflows/sast.yml@v1.1.0
     with:
       scan_type: config
 
