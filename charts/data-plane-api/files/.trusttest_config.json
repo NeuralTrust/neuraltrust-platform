@@ -1,7 +1,7 @@
 {
     "evaluator": {
         "provider": "openai",
-        "model": "gpt-5.6-luna",
+        "model": "gpt-6-luna",
         "temperature": 0.0,
         "extra_args": {
             "reasoning_effort": "high"
@@ -12,7 +12,7 @@
     },
     "question_generator": {
         "provider": "openai",
-        "model": "gpt-5.6-luna",
+        "model": "gpt-6-luna",
         "extra_args": {
             "reasoning_effort": "high"
         },
@@ -23,7 +23,7 @@
     },
     "translation": {
         "provider": "openai",
-        "model": "gpt-5.6-luna",
+        "model": "gpt-6-luna",
         "temperature": 0.0,
         "extra_args": {
             "reasoning_effort": "low"
