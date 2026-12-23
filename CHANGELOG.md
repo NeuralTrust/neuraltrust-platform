@@ -4,6 +4,31 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Added
+
+- **[docs/encryption-at-rest.md](docs/encryption-at-rest.md)**: where prompts and
+  responses are stored in each mode, and how to encrypt and check those volumes.
+
+### Fixed
+
+- **`global.storageClass` now reaches the ClickHouse, PostgreSQL and watchdog
+  volumes.** They only read their own `persistence.storageClass`, so a new
+  install that set only the global key left them on the cluster's default class,
+  which may not be encrypted. A component's own key still wins.
+  - **Existing installs do not change.** A volume cannot change its class, so
+    `helm upgrade` and Flux keep the one it has. The notes printed after an
+    upgrade name the volumes that differ from the global key.
+  - **Argo CD: action needed** on an existing install that sets
+    `global.storageClass` and leaves any of the three keys empty. Argo CD
+    cannot see the live volumes, so set `global.inheritStorageClass: false`
+    before upgrading. Without it the sync fails on the immutable field; the data
+    is not touched.
+- **The ingest gateway sets two more log-record tenant attributes from the
+  verified token** (`deploymentMode: saas`): `trustlens.team_id` and
+  `trustscan.tenant_id`, next to the ones it already set. Only keys already on
+  a record are set, so each record still lands in the same table. No values
+  change is needed.
+
 ## [v4.14.0] — 2026-12-18
 
 ### Added

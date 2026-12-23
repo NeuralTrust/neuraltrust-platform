@@ -19,21 +19,21 @@ dependencies:
       - infrastructure
   # TrustTest evaluation API. Opt-in in every mode: global.products.dataPlane: true.
   - name: data-plane-api
-    version: 1.7.34
+    version: 1.7.35
     repository: file://./charts/data-plane-api
     tags:
       - neuraltrust
       - v2
   # Control-plane API — external only (templates gated by isExternal).
   - name: control-plane-api
-    version: 0.1.31
+    version: 0.1.32
     repository: file://./charts/control-plane-api
     tags:
       - neuraltrust
       - v2
   # Control-plane App/UI — external only.
   - name: control-plane-app
-    version: 0.1.94
+    version: 0.1.95
     repository: file://./charts/control-plane-app
     tags:
       - neuraltrust
@@ -41,14 +41,14 @@ dependencies:
   # TrustGate (values: agentgateway; K8s: agentgateway-*). Hybrid gated by
   # global.products.trustgate.
   - name: agentgateway
-    version: 0.1.108
+    version: 0.1.109
     repository: file://./charts/agentgateway
     tags:
       - neuraltrust
       - v2
   # TrustGuard. Hybrid gated by global.products.trustguard.
   - name: trustguard
-    version: 0.1.89
+    version: 0.1.90
     repository: file://./charts/trustguard
     tags:
       - neuraltrust
@@ -62,7 +62,7 @@ dependencies:
       - v2
   # DataCore — v2 external only.
   - name: datacore
-    version: 0.1.47
+    version: 0.1.48
     repository: file://./charts/datacore
     tags:
       - neuraltrust
@@ -99,13 +99,13 @@ dependencies:
   # Firewall is part of TrustGuard. Templates follow the TrustGuard product
   # gate in both modes (opt-in in hybrid, opt-out in external).
   - name: firewall
-    version: 2.2.16
+    version: 2.2.17
     repository: file://./charts/firewall
     tags:
       - neuraltrust
   # Watchdog — optional self-monitoring/self-healing.
   - name: watchdog
-    version: 0.3.45
+    version: 0.3.46
     repository: file://./charts/watchdog
     condition: watchdog.enabled
     tags:

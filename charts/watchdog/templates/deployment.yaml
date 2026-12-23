@@ -307,14 +307,15 @@ spec:
           {{- include "neuraltrust-watchdog.selectorLabels" . | nindent 10 }}
       spec:
         accessModes: ["ReadWriteOnce"]
-        {{- with .Values.persistence.storageClass }}
+        {{- with include "neuraltrust-platform.statefulSetStorageClass" (dict "ctx" . "name" (include "neuraltrust-watchdog.fullname" .) "own" .Values.persistence.storageClass) }}
         storageClassName: {{ . | quote }}
         {{- end }}
         resources:
           requests:
             {{- /* Cloud-agnostic default: 1Gi is ample for the watchdog DB.
-                   storageClass omitted => cluster default provisioner (GKE
-                   pd-balanced, EKS gp3, AKS managed-csi, bare-metal). Clusters
+                   No storageClass here or in global => cluster default
+                   provisioner (GKE pd-balanced, EKS gp3, AKS managed-csi,
+                   bare-metal). Clusters
                    that forbid dynamic PVCs must pre-create the PVC or keep
                    persistence + overlay disabled. */}}
             storage: {{ .Values.persistence.size | default "1Gi" }}

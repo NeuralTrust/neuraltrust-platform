@@ -62,7 +62,7 @@ data:
       # table.
       attributes/tenant_from_claims:
         actions:
-          {{- range $key := list "usage.tenant_id" "trustgate.tenant_id" "trustguard.tenant_id" "trustgate.topic.tenant_id" "trustgate.label.tenant_id" "trustguard.shadow.tenant_id" "team.id" }}
+          {{- range $key := list "usage.tenant_id" "trustgate.tenant_id" "trustguard.tenant_id" "trustgate.topic.tenant_id" "trustgate.label.tenant_id" "trustguard.shadow.tenant_id" "team.id" "trustlens.team_id" "trustscan.tenant_id" }}
           - key: {{ $key }}
             action: update
             from_context: auth.claims.tenant_id

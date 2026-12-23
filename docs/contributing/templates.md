@@ -65,4 +65,6 @@ container that makes outbound HTTP calls.
 
 Argo CD and Flux render with `helm template`, which cannot `lookup`. A hybrid
 render must depend on values alone, or the live object never matches
-(`scripts/helm-render-tests/38-hybrid-render-is-lookup-free.sh`).
+(`scripts/helm-render-tests/38-hybrid-render-is-lookup-free.sh`). When a lookup
+is the only way to keep a live immutable field, add a value that gives the same
+render without it, as `global.inheritStorageClass` does.

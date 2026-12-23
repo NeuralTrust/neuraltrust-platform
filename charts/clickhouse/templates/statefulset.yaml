@@ -135,8 +135,8 @@ spec:
         name: data
       spec:
         accessModes: ["ReadWriteOnce"]
-        {{- if .Values.persistence.storageClass }}
-        storageClassName: {{ .Values.persistence.storageClass | quote }}
+        {{- with include "neuraltrust-platform.statefulSetStorageClass" (dict "ctx" . "name" (include "clickhouse.fullname" .) "own" .Values.persistence.storageClass) }}
+        storageClassName: {{ . | quote }}
         {{- end }}
         resources:
           requests:

@@ -3490,6 +3490,59 @@ true
 {{- end }}
 
 {{/*
+global.storageClass, for a volume created now by a component that did not
+always read it (ClickHouse, PostgreSQL, the watchdog). Empty with
+global.inheritStorageClass: false, which keeps their volumes on the cluster's
+default class.
+
+A volume's class is immutable, so callers use this only for a volume that does
+not exist yet; an existing one keeps the class it has.
+
+Usage: {{ include "neuraltrust-platform.inheritedStorageClass" . }}
+*/}}
+{{- define "neuraltrust-platform.inheritedStorageClass" -}}
+{{- $g := default dict .Values.global -}}
+{{- if include "neuraltrust-platform.boolish" (dict "value" $g.inheritStorageClass "default" true) -}}
+{{- $g.storageClass | default "" | toString | trim -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+The class for the first volumeClaimTemplate of a StatefulSet, or nothing to
+leave the field out. In order:
+  1. `own`, the component's own persistence.storageClass
+  2. what the live StatefulSet has, including no class at all: the template is
+     immutable, so anything else fails the upgrade
+  3. inheritedStorageClass, when there is no live volume template
+`helm template` and Argo CD cannot look the StatefulSet up, so they go from 1
+to 3; global.inheritStorageClass: false is the way out there.
+
+Usage: {{ include "neuraltrust-platform.statefulSetStorageClass" (dict "ctx" . "name" $fullname "own" .Values.persistence.storageClass) }}
+*/}}
+{{- define "neuraltrust-platform.statefulSetStorageClass" -}}
+{{- if .own -}}
+{{- .own -}}
+{{- else -}}
+{{- $live := lookup "apps/v1" "StatefulSet" .ctx.Release.Namespace .name -}}
+{{- $templates := dig "spec" "volumeClaimTemplates" list (default dict $live) -}}
+{{- if $templates -}}
+{{- dig "spec" "storageClassName" "" (first $templates) -}}
+{{- else -}}
+{{- include "neuraltrust-platform.inheritedStorageClass" .ctx -}}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Annotation on the PostgreSQL PVC whose class came from global.storageClass. The
+API server fills in the class of a PVC created without one, so the live object
+alone does not say whether the chart rendered it. It has to know: adding the
+field to a PVC that never had it makes a later `helm rollback` fail, and so does
+dropping it from one that did.
+*/}}
+{{- define "neuraltrust-platform.inheritedStorageClass.marker" -}}neuraltrust.ai/inherited-storage-class{{- end }}
+
+{{/*
 An optional feature flag, normalised to "on", "off" or "auto".
 
 Distinct from `boolish` because unset is a third state rather than a default:

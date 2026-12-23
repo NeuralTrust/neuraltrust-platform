@@ -465,6 +465,12 @@ helm upgrade <release> <chart> -n <namespace> -f <values> \
 
 Then put the new size in your values file, so later upgrades keep it.
 
+### Encryption at rest
+
+ClickHouse and PostgreSQL volumes are encrypted when their StorageClass is. Set
+`global.storageClass` to an encrypted class before the first install. See
+[docs/encryption-at-rest.md](./docs/encryption-at-rest.md).
+
 ### ClickHouse system logs
 
 ClickHouse records its own activity in `system.*_log` tables. The chart keeps

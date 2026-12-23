@@ -2,5 +2,5 @@ apiVersion: v2
 name: firewall
 description: Firewall API components for NeuralTrust (gateway + workers)
 type: application
-version: 2.2.16
-appVersion: "v2.62.0"
+version: 2.2.17
+appVersion: "v2.63.4"

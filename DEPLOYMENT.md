@@ -137,6 +137,9 @@ global:
   imageRegistry: ""
 ```
 
+Set `global.storageClass` before the first install: a volume cannot change its
+class later. See [docs/encryption-at-rest.md](./docs/encryption-at-rest.md).
+
 The chart defaults to the `gcr-secret` image pull secret for private NeuralTrust
 images. Use the documented per-component opt-out only when node or workload
 identity already authorizes image pulls.

@@ -6,21 +6,42 @@ original subchart PVC exactly so live clusters retain their volume.
 {{- $pg := default dict (default dict .Values.global).postgresql }}
 {{- $persist := default dict $pg.persistence }}
 {{- if $persist.enabled }}
+{{- /* Own key first; then, for a live PVC, the class it has when it inherited
+       it, and no class otherwise, as before; then global.storageClass. The
+       marker helper says why the annotation is needed. */}}
+{{- $marker := include "neuraltrust-platform.inheritedStorageClass.marker" . }}
+{{- $class := $persist.storageClass }}
+{{- $inherited := "" }}
+{{- $live := lookup "v1" "PersistentVolumeClaim" .Release.Namespace "control-plane-postgresql-pvc" }}
+{{- if $live }}
+  {{- if hasKey (default dict $live.metadata.annotations) $marker }}
+    {{- $inherited = dig "spec" "storageClassName" "" $live }}
+  {{- end }}
+{{- else if not $class }}
+  {{- $inherited = include "neuraltrust-platform.inheritedStorageClass" . }}
+{{- end }}
+{{- $class = $class | default $inherited }}
+{{- $keep := $persist.preserveOnDelete | default true }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: control-plane-postgresql-pvc
   labels:
     app: control-plane-postgresql
-  {{- if $persist.preserveOnDelete | default true }}
+  {{- if or $keep $inherited }}
   annotations:
+    {{- if $keep }}
     helm.sh/resource-policy: keep
+    {{- end }}
+    {{- if $inherited }}
+    {{ $marker }}: "true"
+    {{- end }}
   {{- end }}
 spec:
   accessModes:
     - ReadWriteOnce
-  {{- if $persist.storageClass }}
-  storageClassName: {{ $persist.storageClass }}
+  {{- if $class }}
+  storageClassName: {{ $class }}
   {{- end }}
   resources:
     requests:

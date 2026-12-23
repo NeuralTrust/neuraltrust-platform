@@ -47,6 +47,37 @@ Usage: {{ include "neuraltrust-platform.warnings" . }}
 {{- $warnings = append $warnings "global.postgresql.authMode is iam, but the chart is deploying its own PostgreSQL, which has no token login, so IAM is ignored and every service uses a password. Fix: for a managed instance set global.postgresql.deploy: false and global.postgresql.host; otherwise remove authMode." -}}
 {{- end -}}
 
+{{- /* A live volume that global.storageClass does not reach. ClickHouse,
+       PostgreSQL and the watchdog did not always read it, and a volume's class
+       cannot change, so theirs keep the one they were created with. Reads live
+       objects, so it says nothing under `helm template` or on a first install. */ -}}
+{{- $class := include "neuraltrust-platform.inheritedStorageClass" . | trim -}}
+{{- if $class -}}
+{{- $kept := list -}}
+{{- range $sub := list (dict "chart" "clickhouse" "label" "ClickHouse" "fullname" "clickhouse.fullname") (dict "chart" "watchdog" "label" "watchdog" "fullname" "neuraltrust-watchdog.fullname") -}}
+{{- $ctx := index (default dict $.Subcharts) $sub.chart -}}
+{{- if and $ctx (not (dig "persistence" "storageClass" "" (default dict (index $.Values $sub.chart)))) -}}
+{{- $templates := dig "spec" "volumeClaimTemplates" list (lookup "apps/v1" "StatefulSet" $.Release.Namespace (include $sub.fullname $ctx)) -}}
+{{- if $templates -}}
+{{- $live := dig "spec" "storageClassName" "" (first $templates) -}}
+{{- if ne $live $class -}}
+{{- $kept = append $kept (printf "%s (%s)" $sub.label ($live | default "the cluster default")) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- $pgPersist := default dict $pg.persistence -}}
+{{- if and (include "neuraltrust-platform.postgresql.deploy" .) $pgPersist.enabled (not $pgPersist.storageClass) -}}
+{{- $live := dig "spec" "storageClassName" "" (lookup "v1" "PersistentVolumeClaim" .Release.Namespace "control-plane-postgresql-pvc") -}}
+{{- if and $live (ne $live $class) -}}
+{{- $kept = append $kept (printf "PostgreSQL (%s)" $live) -}}
+{{- end -}}
+{{- end -}}
+{{- if $kept -}}
+{{- $warnings = append $warnings (printf "global.storageClass is %q, but these existing volumes keep the class they were created with, which may not be encrypted: %s. A volume cannot change class, so nothing was changed. Fix: move the data to a new volume (docs/encryption-at-rest.md), or set global.inheritStorageClass: false if this is what you want." $class (join ", " $kept)) -}}
+{{- end -}}
+{{- end -}}
+
 {{- if $warnings -}}
 {{- toYaml $warnings -}}
 {{- end -}}

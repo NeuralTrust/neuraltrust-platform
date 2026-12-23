@@ -235,6 +235,9 @@ global:
   imageRegistry: "<registry>/neuraltrust"
 ```
 
+Set `global.storageClass` before the first install: a volume cannot change its
+class later. See [docs/encryption-at-rest.md](./docs/encryption-at-rest.md).
+
 The default image pull secret is `gcr-secret`. Mirror every required image for
 disconnected clusters, including the external-mode ClickStack image.
 

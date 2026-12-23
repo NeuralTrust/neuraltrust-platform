@@ -81,7 +81,8 @@ yq -N 'select(.kind == "ConfigMap" and .metadata.name == "clickstack-ingest-gate
   | .data["collector.yaml"]' "$out25" > "$gw_cfg"
 for key in usage.tenant_id trustgate.tenant_id trustguard.tenant_id \
            trustgate.topic.tenant_id trustgate.label.tenant_id \
-           trustguard.shadow.tenant_id team.id; do
+           trustguard.shadow.tenant_id team.id trustlens.team_id \
+           trustscan.tenant_id; do
   got=$(yq -N ".processors[\"attributes/tenant_from_claims\"].actions[]
     | select(.key == \"$key\") | .action + \" \" + .from_context" "$gw_cfg")
   if [[ "$got" != "update auth.claims.tenant_id" ]]; then
