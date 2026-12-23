@@ -667,6 +667,27 @@ spec:
         {{- /* App contract; this chart always emits external. */}}
         - name: DEPLOYMENT_MODE
           value: "external"
+        {{- /* Product newsletter (global.productUpdates, validated in the
+               umbrella's validate-values.yaml). With these set, the app asks
+               each user once and sends only the email and answer of those who
+               say yes to NeuralTrust's PostHog; DEPLOYMENT_MODE=external keeps
+               every product analytic off. POSTHOG_DEPLOYMENT only switches it
+               on in the app: its value is not sent. */}}
+        {{- $productUpdates := default dict (default dict .Values.global).productUpdates }}
+        {{- if $productUpdates.enabled }}
+        {{- if not (has "POSTHOG_KEY" $ownEnv) }}
+        - name: POSTHOG_KEY
+          value: {{ $productUpdates.projectKey | quote }}
+        {{- end }}
+        {{- if not (has "POSTHOG_HOST" $ownEnv) }}
+        - name: POSTHOG_HOST
+          value: {{ printf "https://%s.i.posthog.com" (include "neuraltrust-platform.saas.region" .) | quote }}
+        {{- end }}
+        {{- if not (has "POSTHOG_DEPLOYMENT" $ownEnv) }}
+        - name: POSTHOG_DEPLOYMENT
+          value: "external"
+        {{- end }}
+        {{- end }}
         {{- /* Bootstrap admin. Always injected via secretKeyRef so the password
                never appears as a literal value in the Deployment spec. Inline
                global.superadmin.email/password are rendered into

@@ -25,7 +25,8 @@ global:
   #   "eu" (default) → *.neuraltrust.ai
   #   "us"           → *.us.neuraltrust.ai  (Americas)
   # Drives config-sync, DataBridge enrolment and ClickStack telemetry together.
-  # Any other value is rejected at render. Inert in external mode.
+  # Any other value is rejected at render. Inert in external mode, except that
+  # with global.productUpdates.enabled it picks the PostHog host (eu or us).
   # The config-sync token and DataAgent enrolment token must be issued by that
   # same region; per-endpoint overrides below still win when set.
   saasRegion: "eu"
@@ -112,6 +113,19 @@ global:
       # Omit user/password for an unauthenticated relay.
       user: ""
       password: ""
+  # NeuralTrust product newsletter for console users. external and saas only
+  # (where the console runs in this cluster); off by default. When on, the
+  # console asks each user once whether they want product update emails. Only
+  # users who say yes are sent to NeuralTrust's PostHog project, with their
+  # email and their answer. Nothing is sent for anyone else, and no product
+  # analytics are sent at all. Needs outbound HTTPS to
+  # eu.i.posthog.com, or us.i.posthog.com with global.saasRegion: us, through
+  # global.proxy when that is on. Leave it off on air-gapped installs.
+  productUpdates:
+    enabled: false
+    # Required when enabled: NeuralTrust's PostHog project key (phc_…), given
+    # with your release. It is a public, write-only key.
+    projectKey: ""
   # Product selection. Every flag is left unset on purpose, because unset means
   # opposite things per mode for trustgate and trustguard:
   #   hybrid           — opt-in: a product deploys only when set to true.

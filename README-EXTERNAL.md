@@ -587,6 +587,25 @@ its `JWT_SECRET` points at a firewall you already run. In-cluster, the choice
 is CPU workers (default) or GPU via
 `[values-dataplane-gpu.yaml.example](./values-dataplane-gpu.yaml.example)`.
 
+### Product newsletter
+
+Off by default. When on, the console asks each user once whether they want
+NeuralTrust's product update emails; they can change the answer later in
+Account settings. Only users who say yes are sent to NeuralTrust's PostHog
+project, with their email and their answer. Nothing is sent for anyone else,
+and no product analytics leave the cluster.
+
+```yaml
+global:
+  productUpdates:
+    enabled: true
+    projectKey: "phc_..."   # given by NeuralTrust with your release
+```
+
+The console then needs outbound HTTPS to `eu.i.posthog.com`, or
+`us.i.posthog.com` with `global.saasRegion: us`, through `global.proxy` when
+that is on. Leave it off on air-gapped clusters.
+
 ## Validate before rollout
 
 ```bash

@@ -212,7 +212,7 @@ value instead of config-sync, DataBridge and telemetry endpoints separately.
 
 Rejects anything else — a typo must not silently keep sending Americas data to
 the EU control plane. External mode never dials SaaS, so the value is inert
-there.
+there, except that with global.productUpdates.enabled it picks the PostHog host.
 */}}
 {{- define "neuraltrust-platform.saas.region" -}}
 {{- $region := (default dict .Values.global).saasRegion | default "eu" | toString | trim | lower -}}

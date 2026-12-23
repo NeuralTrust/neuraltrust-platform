@@ -4,6 +4,20 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Added
+
+- **An opt-in product newsletter for console users
+  (`global.productUpdates`, external and saas only, off by default).** With
+  `enabled: true` and the `projectKey` NeuralTrust gives with the release, the
+  console asks each user once whether they want product update emails. Only
+  users who say yes are sent to NeuralTrust's PostHog project, with their
+  email and their answer; no product analytics are sent. The console gets
+  `POSTHOG_KEY`, `POSTHOG_HOST` (`eu.i.posthog.com`, or `us.i.posthog.com`
+  with `global.saasRegion: us`) and `POSTHOG_DEPLOYMENT`; a variable already
+  set in the console's `extraEnv` wins. The render fails when it is on without
+  a valid key, or in hybrid and dedicated mode. Needs a console image with the
+  matching app release. Left off, nothing renders differently.
+
 ## [v4.15.0] — 2026-12-23
 
 ### Added
