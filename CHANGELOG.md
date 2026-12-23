@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.15.0] — 2026-12-23
+
 ### Added
 
 - **[docs/encryption-at-rest.md](docs/encryption-at-rest.md)**: where prompts and
