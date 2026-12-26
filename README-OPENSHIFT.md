@@ -32,7 +32,7 @@ render fails with `v2 hybrid requires at least one product`:
 ```bash
 oc new-project neuraltrust
 
-# Pre-create the four hybrid Secrets first — see README.md step 3
+# Pre-create the hybrid Secrets first — see README.md step 3
 helm upgrade --install neuraltrust-platform \
   oci://europe-west1-docker.pkg.dev/neuraltrust-app-prod/helm-charts/neuraltrust-platform \
   --version <VERSION> \

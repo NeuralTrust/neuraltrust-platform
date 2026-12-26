@@ -8,7 +8,7 @@ fullnameOverride: "trustguard"
 securityHardening: true
 image:
   repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/trustguard
-  tag: "v1.18.0"
+  tag: "v1.20.0"
   pullPolicy: IfNotPresent
 # imagePullSecrets: unset → global.imagePullSecrets → gcr-secret; "" → global
 # only; "none" suppresses. Accepts a name or a list of names / {name:} maps.
@@ -68,6 +68,7 @@ database:
 redis:
   host: "" # Empty ⇒ global.redis.host, else the in-cluster redis Service
   port: "" # Empty ⇒ global.redis.port, then 6379
+  db: "0" # Redis logical DB index. Keep "0" for cluster-mode managed Redis (e.g. ElastiCache Serverless) — a non-zero DB issues SELECT, which cluster mode rejects.
   password: "" # Optional. Empty ⇒ global.redis.password
   # As with the database above: name a pre-created Secret to keep the cache
   # credential out of values.

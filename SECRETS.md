@@ -454,6 +454,7 @@ when convenient — it is validated at render time, `extraEnv` is not.
 | `postgresql-secrets` | `POSTGRES_LOGIN` | No | `default`, `aws` (RDS IAM), `azure` (Entra ID) or `gcp` (Cloud SQL / AlloyDB IAM). The token-auth switch TrustGate, TrustGuard and DataAgent read; with a token login they reject a `POSTGRES_SSLMODE` weaker than `require` at boot. Under `gcp` the control-plane API and app are handed `POSTGRES_LOGIN=gcp` directly, which outranks the two keys below. |
 | `postgresql-secrets` | `POSTGRES_AUTH_MODE` | No | `password` (default), `iam`, or `gcp` under GCP IAM. `iam` only with `global.postgresql.deploy: false`: the chart's own PostgreSQL has no token login, so `authMode: iam` is ignored there and all three switches stay on password. Read by the Next.js app (`lib/db/postgresConfig.ts`). |
 | `postgresql-secrets` | `POSTGRES_CONNECTION_TYPE` | No | `postgres` (password), `aurora` (IAM), or `gcp` under GCP IAM. Read by the Python API (`src/database.py`). `gcp` is not a value either legacy switch accepts, so an image that predates GCP support stops at boot instead of trying a password against a passwordless role. |
+| `postgresql-secrets` | `POSTGRES_PRISMA_URL` | Yes in external | Prisma-compatible URL, carrying `connection_limit`. Password-less when `authMode: iam` (init-db mints a token at migrate time). Not rendered in hybrid, which has no Prisma reader, nor when `global.postgresql.passwordSecret` owns the password — the app then builds the URL itself. `SENSIBLE_PG_DSN` is no longer written: hybrid readers build connections from the discrete `POSTGRES_*` / `DB_*` parts. |
 
 > **Pre-generating `postgresql-secrets` with a DataAgent on the Postgres store.**
 > `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER` and `POSTGRES_DB` are referenced
@@ -464,7 +465,6 @@ when convenient — it is validated at render time, `extraEnv` is not.
 > against an operator-owned Secret. `POSTGRES_SSLMODE` and `POSTGRES_PASSWORD` are
 > optional references and their absence is safe — password is expected to be empty
 > under IAM auth.
-| `postgresql-secrets` | `POSTGRES_PRISMA_URL` | Yes in external | Prisma-compatible URL, carrying `connection_limit`. Password-less when `authMode: iam` (init-db mints a token at migrate time). Not rendered in hybrid, which has no Prisma reader, nor when `global.postgresql.passwordSecret` owns the password — the app then builds the URL itself. `SENSIBLE_PG_DSN` is no longer written: hybrid readers build connections from the discrete `POSTGRES_*` / `DB_*` parts (RUN-1086, RUN-1093). |
 
 #### Datastore credentials without values
 
@@ -626,7 +626,7 @@ are removed on the next upgrade that rewrites the Secret.
 
 ### Infrastructure
 
-External mode only — hybrid deploys no ClickHouse.
+External and saas modes only — hybrid deploys no ClickHouse.
 
 | Kubernetes Secret | Key | Required | Description |
 |---|---|---|---|
@@ -990,8 +990,8 @@ install, missing Secrets/keys are created; later upgrades reuse them with `looku
     data-plane-api then get `REDIS_LOGIN=gcp` and send a Google access token as
     the AUTH password; no Redis password is needed;
   - `cluster: true` (`REDIS_CLUSTER=true`) for a cluster client. A Redis Cluster
-    has database 0 only, so a non-zero `agentgateway.redis.db` or data-plane-api
-    `redis.db` is refused;
+    has database 0 only, so a non-zero `agentgateway.redis.db`,
+    `trustguard.redis.db` or data-plane-api `redis.db` is refused;
   - `caSecret.name` for a Secret holding the server CA bundle (key `ca.pem` by
     default), mounted at `/etc/neuraltrust/redis-ca/ca.pem`
     (`REDIS_TLS_CA_FILE`) and handed to data-plane-api's evaluation Jobs. For

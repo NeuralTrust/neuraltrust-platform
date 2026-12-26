@@ -187,6 +187,9 @@ assert_render_fails_with 'needs global.redis.tls' \
 assert_render_fails_with 'database 0 only' \
   "redis cluster guard: a non-zero database is refused" \
   "${gcp_args[@]}" "${redis_args[@]}" --set agentgateway.redis.db=3
+assert_render_fails_with 'trustguard.redis.db is "3"' \
+  "redis cluster guard: a non-zero TrustGuard database is refused" \
+  "${gcp_args[@]}" "${redis_args[@]}" --set trustguard.redis.db=3
 assert_render_fails_with 'describe a Redis you run' \
   "redis guard: cluster against the chart's own Redis is refused" \
   --set global.redis.cluster=true

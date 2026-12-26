@@ -6,8 +6,8 @@ The chart has two distinct OpenTelemetry collector roles.
 
 The umbrella collector is controlled by `global.observability.*` and is
 available in hybrid and external modes. It receives component OTLP, scrapes
-supported Prometheus endpoints, collects Kubernetes signals, redacts sensitive
-payload attributes. It has no exporter to NeuralTrust: add your own backend
+supported Prometheus endpoints, collects Kubernetes signals, and redacts
+sensitive payload attributes. It has no exporter to NeuralTrust: add your own backend
 with `global.observability.collector.extraExporters` and
 `extraServicePipelines`.
 
@@ -159,7 +159,7 @@ sending at the next watchdog restart, which the config change triggers.
 
 ## ClickStack OTel Collector
 
-The ClickStack collector is an external-mode component, not a replacement
+The ClickStack collector is an external- and saas-mode component, not a replacement
 for the umbrella collector. It receives product OTLP on ports 4317/4318 and
 writes traces, metrics, and logs to ClickHouse.
 
@@ -239,7 +239,9 @@ This is telemetry about the *processes* — traces and metrics for troubleshooti
 — and is distinct from the product event stream (`TELEMETRY_EXPORTERS_*`), which
 carries evaluation results and is always on.
 
-What each service is wired for, by deployment mode:
+What each service is wired for by default, by deployment mode
+([`operationalTelemetry`](#operational-telemetry-opt-in) adds AgentGateway,
+hybrid TrustGuard and, in saas, DataBridge):
 
 | Service | Wired in external / saas | Wired in hybrid |
 |---|---|---|
