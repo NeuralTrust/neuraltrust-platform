@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.15.2] — 2026-12-26
+
 ### Changed
 
 - **Finished evaluation Jobs are deleted after 60 seconds, not an hour**
