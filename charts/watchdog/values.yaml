@@ -13,7 +13,7 @@ enabled: false
 fullnameOverride: "neuraltrust-watchdog"
 image:
   repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/watchdog
-  tag: v0.61.0 # defaults to .Chart.AppVersion
+  tag: v0.62.0 # defaults to .Chart.AppVersion
   pullPolicy: IfNotPresent
 # imagePullSecrets: unset → global.imagePullSecrets → gcr-secret. Set to [] on
 # clusters that pull via IAM / Workload Identity and have no pull Secret.
@@ -289,8 +289,7 @@ usageExport:
   timeout: 30s
 # Namespace for platform-scoped check targets (pod-health, deployment-health,
 # cert-renewal, log-error-rate, …). Empty => the Helm release namespace.
-# Cross-namespace checks (deploy-api, aispm, …) set an explicit namespace on
-# the check target and are not overridden.
+# A check whose target sets its own namespace keeps it.
 platformNamespace: ""
 # Connection envs sourced from existing cluster secrets.
 secretEnv:
@@ -517,18 +516,6 @@ checks:
     target:
       urls:
         - {name: data-plane, url: 'http://trustguard-data-plane/healthz'}
-  - id: deploy-api-synthetic
-    kind: httpsynthetic
-    enabled: false
-    target:
-      urls:
-        - {name: api, url: 'http://deploy-api-service.deploy-api/health'}
-  - id: trustscan-synthetic
-    kind: httpsynthetic
-    enabled: false
-    target:
-      urls:
-        - {name: api, url: 'http://trustscan.trustscan:8000/health'}
   - id: firewall-health
     kind: firewall_health
     enabled: false
@@ -570,12 +557,6 @@ checks:
       reasons: [CrashLoopBackOff, OOMKilled, ImagePullBackOff, ErrImagePull, CreateContainerConfigError]
     thresholds:
       maxFailingPods: 0
-  - id: deploy-api-deployment-health
-    kind: deployment_health
-    enabled: false
-    target:
-      namespace: deploy-api
-      deployments: [deploy-api]
   - id: v2-deployment-health
     kind: deployment_health
     enabled: false
@@ -585,12 +566,6 @@ checks:
       # covers only always-on v2 workloads. Add data-plane-api here when
       # global.products.dataPlane is true.
       deployments: [agentgateway-proxy, trustguard-data-plane]
-  - id: trustscan-deployment-health
-    kind: deployment_health
-    enabled: false
-    target:
-      namespace: trustscan
-      deployments: [trustscan-api, trustscan-integration-created-worker, trustscan-scan-chunk-completed-worker, trustscan-scan-requested-worker]
   # Alerts on a high volume of ERROR/WARN container-log lines per workload,
   # read from the in-cluster log bridge (no Prometheus needed). REQUIRES
   # logExport.enabled — without the bridge it reports unknown. Notify-only.

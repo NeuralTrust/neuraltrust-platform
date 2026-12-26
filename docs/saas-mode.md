@@ -249,8 +249,7 @@ prints the full list with resolved tags for a mirroring run.
 NeuralTrust registry rather than prefixing it, so the result is
 `<your-registry>/databridge`, not `<your-registry>/europe-west1-docker.pkg.dev/…`.
 The two older collector copies (`global.observability.collector`,
-`global.clickstack.egress`) are the exception and still need their `repository`
-set by hand.
+`global.clickstack.egress`) follow it only with `global.imageRegistryScope: all`.
 
 ## TLS
 
@@ -413,10 +412,6 @@ wildcard that would otherwise cover them. Such a proxy terminates TLS and
 re-signs with its own certificate, which the data plane rejects because it pins
 the control-plane CA. Only the telemetry endpoint — plain HTTPS against a public
 certificate — can sit behind a proxy.
-
-On GKE use `networking.gke.io/load-balancer-type: "Internal"`; on AKS,
-`service.beta.kubernetes.io/azure-load-balancer-internal: "true"` (set as local
-annotations — chart defaults are AWS-only).
 
 Notes:
 

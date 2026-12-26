@@ -4,6 +4,45 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Changed
+
+- **Finished evaluation Jobs are deleted after 60 seconds, not an hour**
+  (`data-plane-api.dataPlane.components.api.k8sJobs.ttlSecondsAfterFinished`).
+  A large run creates one Job per test case, so an hour left hundreds of
+  finished pods behind. Results are stored before a Job ends. To read the logs
+  of finished Jobs, set the key to a higher value; a value you already set is
+  kept.
+- **Default images.** Console `v4.13.0` (was `v4.8.0`), TrustGate `v1.11.0`
+  (was `v1.10.2`), TrustGuard `v1.20.0` (was `v1.18.0`), DataCore `v0.53.0`
+  (was `v0.51.0`), DataBridge `v0.6.0` (was `v0.5.0`), and ntctl `v0.27.2` (was
+  `v0.27.0`) in the preflight hook. No values change is needed.
+  - TrustGuard adds two Controls, Runaway execution and Sensitivity labels. The
+    Multi-turn guard Control now keeps a session's messages in Redis, encrypted,
+    for a day instead of an hour, unless its **Session TTL** is set. With the
+    in-cluster Redis, check its memory (`infrastructure.redis.resources`) if you
+    use that Control on a lot of traffic.
+
+### Added
+
+- **`trustguard.redis.db`** selects TrustGuard's Redis database, as
+  `agentgateway.redis.db` does for TrustGate. The default is `"0"`, the database
+  TrustGuard already uses. A non-zero value is refused with
+  `global.redis.cluster: true`.
+
+### Fixed
+
+- **[docs/hybrid-network.md](docs/hybrid-network.md)** lists the US addresses
+  for config sync and DataBridge, and the inbound source IP of each region.
+
+### Removed
+
+- **Four watchdog checks for services this chart does not install**:
+  `deploy-api-synthetic`, `deploy-api-deployment-health`, `trustscan-synthetic`
+  and `trustscan-deployment-health`. All were off by default. An
+  install that sets its own `watchdog.checks` list does not change.
+- **`data-plane-api.dataPlane.components.api.classifierModel`**: no template
+  read it, so setting it had no effect.
+
 ## [v4.15.0] — 2026-12-23
 
 ### Added

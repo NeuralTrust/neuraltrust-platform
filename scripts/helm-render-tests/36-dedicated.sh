@@ -112,7 +112,8 @@ out36_guard="$TMP/scenario-dedicated-trustguard.yaml"
 render_dedicated "$out36_guard" --set global.products.trustgate=false --set global.products.trustguard=true \
   --set trustguard.configSync.existingSecret.name=trustguard-abc-credentials \
   --set trustguard.ingress.dataPlane.host=acme.guard.dev.example.com \
-  --set trustguard.firewall.jwtExistingSecret.name=trustguard-abc-credentials
+  --set trustguard.firewall.jwtExistingSecret.name=trustguard-abc-credentials \
+  --set-string trustguard.redis.db=3
 assert_contains "$out36_guard" 'TRUSTGUARD_V2_REDIS_KEY_PREFIX: "dp-abc:"' \
   "dedicated trustguard: v2 Redis keys are prefixed with the plane's namespace"
 assert_contains "$out36_guard" 'REDIS_EVENTS_CHANNEL: "dp-abc:collector_events"' \
@@ -126,6 +127,13 @@ _doc="$TMP/36-dedicated-trustguard-env.yaml"
 document_named_kind "$out36_guard" ConfigMap trustguard-env-vars "$_doc"
 assert_contains "$_doc" 'USAGE_RECORDS_ENABLED: "true"' \
   "dedicated trustguard: TrustGuard emits usage records"
+assert_contains "$_doc" 'REDIS_DB: "3"' \
+  "dedicated trustguard: Redis DB follows trustguard.redis.db"
+for _shape in "$out36_hybrid" "$out36_saas"; do
+  document_named_kind "$_shape" ConfigMap trustguard-env-vars "$_doc"
+  assert_contains "$_doc" 'REDIS_DB: "0"' \
+    "non-dedicated: TrustGuard stays on Redis DB 0"
+done
 for _shape in "$out36_hybrid" "$out36_saas"; do
   assert_not_contains "$_shape" 'TRUSTGUARD_V2_REDIS_KEY_PREFIX|REDIS_EVENTS_CHANNEL' \
     "non-dedicated: TrustGuard keeps its unscoped Redis keys and channel"

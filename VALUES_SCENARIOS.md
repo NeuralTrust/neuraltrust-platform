@@ -42,10 +42,11 @@ renders an error until you layer it over one marked "yes".
 | [`values-hybrid-reference.yaml.example`](./values-hybrid-reference.yaml.example) | hybrid | no | Annotated reference for every hybrid knob — selects no products |
 | [`values-external.yaml.example`](./values-external.yaml.example) | external | yes | Minimal self-hosted topology |
 | [`values-managed-datastores.yaml.example`](./values-managed-datastores.yaml.example) | external | yes | Managed PostgreSQL, Redis, and ClickHouse |
+| [`values-external-trustguard-only.yaml.example`](./values-external-trustguard-only.yaml.example) | external | no | Drops TrustGate — layer it over an external file |
 
 The three positive slices combine in any order, so
 `-f values-trustgate.yaml.example -f values-trustguard.yaml.example` is a valid
-alternative to `values-required.yaml` when you want only two products.
+alternative to `values-required.yaml`.
 
 ## Platform overlays
 
@@ -55,6 +56,7 @@ Layer these over a core example.
 |---|---|---|
 | [`values-openshift.yaml`](./values-openshift.yaml) | hybrid | Native OpenShift Routes. Sets `deploymentMode: hybrid`, so for external put it **before** the external file and re-assert `--set global.platform=openshift` |
 | [`values-dataplane-gpu.yaml.example`](./values-dataplane-gpu.yaml.example) | both | GPU Firewall workers |
+| [`values-gateway-api.yaml.example`](./values-gateway-api.yaml.example) | any | HTTPRoutes on an existing Gateway instead of Ingress |
 
 For Kubernetes Ingress on OpenShift, set
 `agentgateway.ingress.resourceType: ingress` — see
@@ -81,6 +83,9 @@ global:
   deploymentMode: "hybrid"
   platform: "kubernetes"
   domain: "platform.example.com"
+  products:
+    trustgate: true
+    trustguard: true
 
 agentgateway:
   configSync:
@@ -99,6 +104,9 @@ trustguard:
     enrolment:
       existingSecret:
         name: "dataagent-enrolment-trustguard"
+  firewall:
+    jwtExistingSecret:
+      name: "trustguard-firewall"
 ```
 
 Hybrid product OTLP is mandatory (enrolment-backed egress collector; no
@@ -116,6 +124,11 @@ global:
   superadmin:
     existingSecret:
       name: "onprem-superadmin"
+
+trustguard:
+  firewall:
+    jwtExistingSecret:
+      name: "trustguard-firewall"
 
 alertengine:
   enabled: true
@@ -144,14 +157,18 @@ global:
 infrastructure:
   clickhouse:
     deploy: false
+
+trustguard:
+  firewall:
+    jwtExistingSecret:
+      name: "trustguard-firewall"
 ```
 
 Use existing secrets and generic service endpoints as shown in
 `values-managed-datastores.yaml.example`. Pre-create the PostgreSQL role
-and database — there is no chart-managed database init Job. In external mode,
-runtime services use per-service `*.database` / `*.redis` overlays;
-`global.postgresql` still gates in-cluster PG and feeds control-plane
-`postgresql-secrets`.
+and database, or opt in to `global.postgresql.managedBootstrap`. In external
+mode, runtime services inherit the `global.postgresql` / `global.redis` endpoint
+when their own `*.database` / `*.redis` fields are empty.
 
 ## Scenario: OpenShift
 

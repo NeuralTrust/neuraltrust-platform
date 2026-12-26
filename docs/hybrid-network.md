@@ -44,13 +44,12 @@ Allow **TCP 443** from your cluster egress to:
 
 | Hostname | IP | Purpose |
 |---|---|---|
-| `agentgateway-configsync.us.neuraltrust.ai` | DNS | TrustGate (AgentGateway) config-sync gRPC |
-| `trustguard-configsync.us.neuraltrust.ai` | DNS | TrustGuard config-sync gRPC |
-| `databridge.us.neuraltrust.ai` | DNS | DataAgent DataBridge gRPC |
+| `agentgateway-configsync.us.neuraltrust.ai` | `34.148.144.221` | TrustGate (AgentGateway) config-sync gRPC |
+| `trustguard-configsync.us.neuraltrust.ai` | `34.73.149.83` | TrustGuard config-sync gRPC |
+| `databridge.us.neuraltrust.ai` | `35.190.143.188` | DataAgent DataBridge gRPC |
 | `telemetry.us.neuraltrust.ai` | DNS | ClickStack OTLP egress |
 
-US rows list DNS only; use hostname rules and ask NeuralTrust support for
-static IPs if your firewall cannot resolve names.
+Telemetry has no fixed address in either region; allow it by hostname.
 
 ### NeuralTrust-hosted Firewall
 
@@ -77,12 +76,13 @@ credential issued by EU will not authenticate against US.
 
 ## Inbound (ingress)
 
-Allow traffic **from** this NeuralTrust source IP into your cluster / edge
-(typically to your published TrustGate LLM and MCP entry points):
+Allow traffic **from** the NeuralTrust source IP of your region into your
+cluster / edge (typically to your published TrustGate LLM and MCP entry points):
 
-| Source IP |
-|---|
-| `34.78.98.144` |
+| Region | Source IP |
+|---|---|
+| EU (`saasRegion: eu`) | `34.78.98.144` |
+| US (`saasRegion: us`) | `35.231.188.128` |
 
 Config-sync and DataBridge themselves are **outbound-only** from your cluster;
 they do not require opening inbound ports for those services.

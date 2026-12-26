@@ -258,6 +258,10 @@ no Kubernetes resource when validation succeeds.
   {{- if ne $agwDb "0" -}}
     {{- fail (printf "agentgateway.redis.db is %q, but global.redis.cluster=true: a Redis Cluster has database 0 only." $agwDb) -}}
   {{- end -}}
+  {{- $tgDb := (default dict (default dict (index .Values "trustguard")).redis).db | default "0" | toString -}}
+  {{- if ne $tgDb "0" -}}
+    {{- fail (printf "trustguard.redis.db is %q, but global.redis.cluster=true: a Redis Cluster has database 0 only." $tgDb) -}}
+  {{- end -}}
   {{- $dpRedisDb := (include "neuraltrust-platform.dataPlaneApi.redisConfig" . | fromYaml).db | default "0" | toString -}}
   {{- if ne $dpRedisDb "0" -}}
     {{- fail (printf "data-plane-api's redis.db is %q, but global.redis.cluster=true: a Redis Cluster has database 0 only." $dpRedisDb) -}}

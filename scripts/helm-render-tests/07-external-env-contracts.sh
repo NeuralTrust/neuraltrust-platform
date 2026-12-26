@@ -38,6 +38,13 @@ render_default "$out3en" \
 # data-plane-api reads K8S_JOB_TTL_SECONDS / K8S_MAX_CONCURRENT_JOBS.
 assert_contains "$out3en" '^          - name: K8S_JOB_TTL_SECONDS$' \
   "envnames: K8S_JOB_TTL_SECONDS set on data-plane-api"
+assert_contains "$out3en" '^          - name: K8S_JOB_TTL_SECONDS$'$'\n''            value: "900"$' \
+  "envnames: an operator's Job TTL is kept"
+out3ttl="$TMP/scenario-external-job-ttl-default.yaml"
+render_default "$out3ttl" --set global.deploymentMode=external \
+  --set data-plane-api.dataPlane.components.api.k8sJobs.enabled=true
+assert_contains "$out3ttl" '^          - name: K8S_JOB_TTL_SECONDS$'$'\n''            value: "60"$' \
+  "envnames: finished evaluation Jobs are kept for 60 seconds by default"
 assert_contains "$out3en" '^          - name: K8S_MAX_CONCURRENT_JOBS$' \
   "envnames: K8S_MAX_CONCURRENT_JOBS set on data-plane-api"
 # control-plane-app reads SENDER / REPLY_TO_EMAIL, never RESEND_SENDER. Legacy

@@ -122,7 +122,7 @@ You do not need to do anything with these Secrets. Two consequences worth knowin
 
 ### 3. Write your values file
 
-`[values-external.yaml.example](./values-external.yaml.example)` is the
+[`values-external.yaml.example`](./values-external.yaml.example) is the
 tracked minimal external overlay:
 
 ```yaml
@@ -203,7 +203,7 @@ External runs the whole platform in your cluster — both control planes and the
 data path. With the defaults in `values-external.yaml.example`, the release
 contains:
 
-**TrustGate** (values key `agentgateway:`; Kubernetes names stay `agentgateway-`*)
+**TrustGate** (values key `agentgateway:`; Kubernetes names stay `agentgateway-*`)
 
 
 | Workload             | Role                        |
@@ -256,7 +256,8 @@ Connect), which scores the text it receives and stores none of it.
 | -------------------------------------------- | ------------------------------------------- |
 | `control-plane-postgresql`                   | PostgreSQL for every service that needs one |
 | `redis`                                      | Shared cache and queue                      |
-| `neuraltrust-platform-mcp-signing-key` (Job) | Generates the MCP signing key on install    |
+| `neuraltrust-platform-secrets-generator` (Job) | Generates the chart-owned credentials    |
+| `control-plane-postgresql-bootstrap-*` (Job) | Creates each service's role and database    |
 
 
 Absent in external: `dataagent`, `dataagent-trustguard`, and the
@@ -274,7 +275,7 @@ OTLP senders -> ClickStack OTel Collector -> ClickHouse
 
 AlertEngine is the supported detection, SIEM, and integration path for external
 deployments. See
-`[docs/observability.md](./docs/observability.md)`.
+[`docs/observability.md`](./docs/observability.md).
 
 ## Datastores
 
@@ -379,7 +380,9 @@ Who creates the PostgreSQL roles and databases depends on whose instance it is:
   with the password the service's Secret already holds, creates the database owned
   by it, and grants it the `public` schema. Nothing to pre-create, and nothing to
   replay after a password rotation — the Job re-aligns roles on every upgrade.
-- **A managed instance**: pre-create every role and database yourself. The Job is
+- **A managed instance**: pre-create every role and database yourself, or opt in
+  to `global.postgresql.managedBootstrap`, which creates them with an admin login
+  you provide (password auth only). Without that opt-in, the Job is
   not rendered when `global.postgresql.host` names another instance, when `deploy`
   is false, or under IAM auth, so the chart never issues DDL against an instance
   it does not own. Make each role the owner of its database. Two services
@@ -410,7 +413,7 @@ Who creates the PostgreSQL roles and databases depends on whose instance it is:
 DataCore, AlertEngine, the ClickStack collector, and `data-plane-api` (when opted in) all read one
 shared ClickHouse credential; point their `clickhouse.existingSecret` at your
 secret when using a managed cluster. Complete pattern:
-`[values-managed-datastores.yaml.example](./values-managed-datastores.yaml.example)`.
+[`values-managed-datastores.yaml.example`](./values-managed-datastores.yaml.example).
 
 ### Sizing the ClickHouse volume
 
@@ -541,8 +544,8 @@ Mirror **every** required image, including the ClickHouse and ClickStack
 collector images. With `global.observability` off, `imageRegistry`
 rewrites the full external image set on its own — verify with
 `helm template ... | grep image:`. If you enable `global.observability`, also
-override `global.observability.collector.image.repository`; that one repository
-is pinned in full and `imageRegistry` does not rewrite it.
+set `global.imageRegistryScope: all`; without it `imageRegistry` does not rewrite
+the umbrella collector's image.
 
 Create the pull Secret for your mirror as `gcr-secret`, the name every component
 defaults to, or name it in `global.imagePullSecrets` — every component falls back
@@ -550,7 +553,7 @@ to that list before the default. The umbrella collector keeps collecting locally
 writing to your ClickHouse, and AlertEngine keeps forwarding to destinations
 reachable from the cluster.
 
-The hybrid network allowlist in `[docs/hybrid-network.md](./docs/hybrid-network.md)`
+The hybrid network allowlist in [`docs/hybrid-network.md`](./docs/hybrid-network.md)
 does **not** apply. With the Firewall in-cluster, external needs no outbound
 path to NeuralTrust; with the hosted Firewall, the default, it needs only the
 Firewall host on 443.
@@ -585,7 +588,7 @@ NeuralTrust-hosted Firewall with the key NeuralTrust issues for the install
 it in this cluster instead; `deploy: false` with `global.firewall.baseURL` and
 its `JWT_SECRET` points at a firewall you already run. In-cluster, the choice
 is CPU workers (default) or GPU via
-`[values-dataplane-gpu.yaml.example](./values-dataplane-gpu.yaml.example)`.
+[`values-dataplane-gpu.yaml.example`](./values-dataplane-gpu.yaml.example).
 
 ## Validate before rollout
 

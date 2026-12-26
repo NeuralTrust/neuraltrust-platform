@@ -11,13 +11,14 @@ One global value selects the topology:
 
 ```yaml
 global:
-  deploymentMode: "hybrid" # hybrid | external | saas
+  deploymentMode: "hybrid" # hybrid | external | saas | dedicated
 ```
 
 | Mode | Doc |
 |---|---|
 | `hybrid` | this page + [hybrid-network.md](./hybrid-network.md) |
 | `external` | [README-EXTERNAL.md](../README-EXTERNAL.md) |
+| `dedicated` (one data plane next to a control plane already in the cluster) | [values-dedicated.yaml.example](../values-dedicated.yaml.example) |
 | `saas` (your control plane for remote hybrids) | [saas-mode.md](./saas-mode.md) — start with the [quick start](./saas-mode.md#quick-start) |
 
 ## Hybrid: default split-plane
@@ -210,7 +211,7 @@ the self-hosted analytics stack:
 - ClickStack OTel Collector
 - DataCore
 - AlertEngine API and worker
-- data-plane API
+- data-plane API (opt-in, `global.products.dataPlane`)
 
 DataAgent never renders in external mode. The ClickStack collector is also
 external-only: AgentGateway and TrustGuard load metadata/raw OTLP exporter
@@ -235,7 +236,8 @@ silent failure modes). Chart contract: [saas-mode.md quick start](./saas-mode.md
 ## Components
 
 In hybrid, "opt-in" means the product flag is `false` by default and you must set
-it. External and saas ignore the flags and deploy the full product stack.
+it. External and saas deploy TrustGate and TrustGuard unless their flag is
+`false`. The data-plane API is opt-in in every mode.
 
 | Component | Hybrid | External | SaaS | Purpose |
 |---|:---:|:---:|:---:|---|
@@ -243,7 +245,7 @@ it. External and saas ignore the flags and deploy the full product stack.
 | TrustGate admin | hosted | yes | yes | Gateway administration |
 | TrustGuard data plane | opt-in | yes | yes | Runtime safety evaluation |
 | TrustGuard control plane | hosted | yes | yes | Policy administration |
-| data-plane API | opt-in (PostgreSQL unless pointed at external ClickHouse) | yes (ClickHouse) | yes (ClickHouse) | Analytics / evaluation API |
+| data-plane API | opt-in (PostgreSQL unless pointed at external ClickHouse) | opt-in (ClickHouse) | opt-in (ClickHouse) | Analytics / evaluation API |
 | DataAgent | one per enabled TrustGate/TrustGuard | no | no | Outbound entitled-query bridge; primary also powers ClickStack egress |
 | ClickStack OTel Collector | no | yes | yes | OTLP to ClickHouse |
 | DataCore | no | yes | yes (`RESIDENCY_BACKEND=hybrid`) | Residency query API |
@@ -263,8 +265,9 @@ GPU Firewall options and the other scenarios are in [sizing.md](./sizing.md).
 
 ## Datastores
 
-PostgreSQL and Redis deploy in-cluster by default in both modes. ClickHouse
-deploys in-cluster only in **external** — hybrid uses hosted analytics, so no
+PostgreSQL and Redis deploy in-cluster by default in every mode but
+`dedicated`. ClickHouse deploys in-cluster only in **external** and **saas** —
+hybrid uses hosted analytics, so no
 in-cluster ClickHouse renders there.
 
 PostgreSQL and Redis use ONE shared connection contract driven by two top-level
@@ -354,8 +357,8 @@ also owns its own PostgreSQL database. In external mode the data-plane API shim
 stays on ClickHouse; ClickStack, DataCore, AlertEngine, and the data-plane API
 shim share the selected ClickHouse credentials through existing Kubernetes
 Secrets. The per-service `agentgateway.database` / `trustguard.database` /
-`alertengine.database` overlays remain the source of truth for external mode —
-`global.postgresql.*` is ignored there.
+`alertengine.database` overlays win in external mode;
+empty connection fields inherit from `global.postgresql.*`.
 
 The data-plane API shim also uses Redis for its evaluation-progress cache
 (`EVALUATION_PROGRESS_BACKEND`), pointed at the same Redis AgentGateway and
@@ -387,7 +390,7 @@ infrastructure:
 ```
 
 See `values-managed-datastores.yaml.example`. External PostgreSQL roles and
-databases must be pre-created.
+databases must be pre-created, unless `global.postgresql.managedBootstrap` is on.
 
 `global.clickhouse` is the single place the ClickHouse endpoint is named; every
 consumer (DataCore, AlertEngine api+worker, the ClickStack collector,

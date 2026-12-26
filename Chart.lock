@@ -10,22 +10,22 @@ dependencies:
   version: 0.1.32
 - name: control-plane-app
   repository: file://./charts/control-plane-app
-  version: 0.1.95
+  version: 0.1.96
 - name: agentgateway
   repository: file://./charts/agentgateway
-  version: 0.1.109
+  version: 0.1.110
 - name: trustguard
   repository: file://./charts/trustguard
-  version: 0.1.90
+  version: 0.1.91
 - name: dataagent
   repository: file://./charts/dataagent
   version: 0.1.28
 - name: datacore
   repository: file://./charts/datacore
-  version: 0.1.48
+  version: 0.1.49
 - name: databridge
   repository: file://./charts/databridge
-  version: 0.1.7
+  version: 0.1.8
 - name: clickstack-ingest-gateway
   repository: file://./charts/clickstack-ingest-gateway
   version: 0.1.0
@@ -40,6 +40,6 @@ dependencies:
   version: 2.2.17
 - name: watchdog
   repository: file://./charts/watchdog
-  version: 0.3.46
-digest: sha256:fb10cb1086534e83eb8101f43ad09c33e07942bc33ac1ce4d950996a03b3a4f3
-generated: "2026-12-23T13:42:48.750883+01:00"
+  version: 0.3.47
+digest: sha256:e79bd3589e94e976d26c3ea7caa077166ed734bb827b6937671cb9a06f888ca1
+generated: "2026-12-26T20:23:56.271786+01:00"

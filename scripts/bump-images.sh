@@ -219,9 +219,12 @@ DATABRIDGE=$(resolve databridge databridge)
 ALERTENGINE=$(resolve alertengine alertengine)
 CLICKSTACK_COLLECTOR=$(resolve clickstack-otel-collector clickstack-otel-collector "$BARE")
 OTEL_CONTRIB=$(resolve opentelemetry-collector-contrib opentelemetry-collector-contrib "$BARE")
-CLICKHOUSE=$(resolve clickhouse clickhouse-server '^[0-9]+\.[0-9]+(\.[0-9]+){0,2}$')
+# Below 26.12: from that version the image has no shell, and the chart's wait,
+# migration and backup containers run shell scripts in it.
+CLICKHOUSE=$(resolve clickhouse clickhouse-server '^(2[0-5]\.[0-9]+|26\.([0-9]|1[01]))(\.[0-9]+){0,2}$')
 REDIS=$(resolve redis redis-stack-server '^[0-9]+\.[0-9]+\.[0-9]+-v[0-9]+$')
 POSTGRES=$(resolve postgres postgres '^17\.[0-9]+-alpine$')   # minor tags only; major 17 pinned
+NTCTL=$(resolve ntctl ntctl)                       # the opt-in preflight hook
 
 printf '\n%-34s %s\n' "IMAGE" "RESOLVED"
 for row in \
@@ -230,7 +233,7 @@ for row in \
   "trustguard:$TRUSTGUARD" "dataagent:$DATAAGENT" \
   "datacore:$DATACORE" "databridge:$DATABRIDGE" "alertengine:$ALERTENGINE" \
   "clickstack-otel-collector:$CLICKSTACK_COLLECTOR" "otel-collector-contrib:$OTEL_CONTRIB" \
-  "clickhouse:$CLICKHOUSE" "redis:$REDIS" "postgres:$POSTGRES"; do
+  "clickhouse:$CLICKHOUSE" "redis:$REDIS" "postgres:$POSTGRES" "ntctl:$NTCTL"; do
   printf '%-34s %s\n' "${row%%:*}" "${row#*:}"
 done
 
@@ -345,6 +348,9 @@ if [[ -n "$OTEL_CONTRIB" ]] && grep -q 'opentelemetry-collector-contrib' templat
   fi
 fi
 set_fallback templates/_helpers.tpl tag "$OTEL_CONTRIB" || true
+
+# The opt-in preflight hook. Parent values only: no subchart to bump.
+set_tag '.global.preflight.image.tag' "$NTCTL" "ntctl (preflight hook)" || true
 
 # ---------------------------------------------------------------------------
 # Chart versions + summary
