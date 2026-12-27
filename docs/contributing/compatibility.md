@@ -4,7 +4,10 @@ An operator's existing `values.yaml` must keep installing and upgrading.
 
 Helm ignores unknown keys, so removing a key from `values.yaml` is usually safe.
 The hazards are a template that still reads the key, a `required` or `fail`
-call, and a value the deployed binary parses. There is no `values.schema.json`.
+call, a value the deployed binary parses, and an assertion in
+`values.schema.json`: Helm refuses the upgrade of a release whose values break
+it. The schema may refuse only what the templates already refuse in every
+deployment mode, which render scenario 68 checks.
 
 ## Rules
 
