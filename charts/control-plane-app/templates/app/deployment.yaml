@@ -60,6 +60,11 @@ spec:
             matchLabels:
               app: control-plane-app
       {{- include "neuraltrust-platform.controlPlane.imagePullSecrets" (dict "root" .Values "global" (.Values.global | default dict)) | nindent 6 }}
+      {{- /* AUT-1178: Pod Security "restricted" wants a seccomp profile on every
+             container; set on the pod, init containers inherit it. */}}
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       {{- $pgSecretName := "postgresql-secrets" }}
       {{- if and .Values.controlPlane .Values.controlPlane.components .Values.controlPlane.components.postgresql .Values.controlPlane.components.postgresql.secrets .Values.controlPlane.components.postgresql.secrets.name }}
         {{- $pgSecretName = .Values.controlPlane.components.postgresql.secrets.name }}
