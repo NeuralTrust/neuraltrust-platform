@@ -201,6 +201,8 @@ Warnings — the release was installed, but these values will not work as intend
 {{- end }}
 {{- end }}
 
+{{ include "neuraltrust-platform.nextSteps" . }}
+
 To get the status of your deployment, run:
   kubectl get pods -n {{ .Release.Namespace }}
 

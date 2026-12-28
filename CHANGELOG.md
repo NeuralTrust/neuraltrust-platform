@@ -4,6 +4,14 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Added
+
+- **The notes printed after an install end with the next steps**: the DNS records
+  to create and the object whose address each one points at (wildcard hosts, and
+  the config-sync and DataBridge names of a `saas` install, included), one
+  readiness command per enabled product, and links to troubleshooting. They cover
+  Ingress, Gateway API and OpenShift Routes. No installed resource changes.
+
 ## [v4.16.0] — 2026-12-28
 
 ### Added
