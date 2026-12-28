@@ -4,6 +4,16 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Security
+
+- **`control-plane-api` and `control-plane-app` run under the `RuntimeDefault`
+  seccomp profile**, init containers included, like the chart's other workloads.
+  Both Deployments roll once on upgrade; no values change is needed. This is one
+  of the Pod Security `restricted` requirements, not all of them: these pods
+  still do not declare `runAsNonRoot`, `allowPrivilegeEscalation: false` or
+  dropped capabilities, so a namespace that enforces `restricted` still rejects
+  them. The in-cluster Firewall (`global.firewall.deploy`) still sets no profile.
+
 ## [v4.15.2] — 2026-12-26
 
 ### Changed
