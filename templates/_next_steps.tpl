@@ -71,11 +71,16 @@ Args: the root context of NOTES.txt.
 {{- $external := eq (include "neuraltrust-platform.isExternal" .) "true" -}}
 {{- $named := list -}}
 {{- $unnamed := list -}}
+{{- $defaulted := list -}}
 {{- $kinds := dict -}}
 {{- range $record := (include "neuraltrust-platform.publicHosts" . | fromYaml).records -}}
   {{- $_ := set $kinds $record.kind true -}}
-  {{- if $record.host -}}{{- $named = append $named $record -}}
-  {{- else -}}{{- $unnamed = append $unnamed (printf "%s/%s" $record.kind $record.name) -}}{{- end -}}
+  {{- $object := printf "%s/%s" $record.kind $record.name -}}
+  {{- /* global.domain defaults to neuraltrust.ai, where an operator cannot create
+         a record: a host under it means the domain was never set. */ -}}
+  {{- if hasSuffix ".neuraltrust.ai" $record.host -}}{{- $defaulted = append $defaulted $object -}}
+  {{- else if $record.host -}}{{- $named = append $named $record -}}
+  {{- else -}}{{- $unnamed = append $unnamed $object -}}{{- end -}}
 {{- end -}}
 
 {{- /* Deployment names come from the subchart values where they can be changed. */ -}}
@@ -101,6 +106,11 @@ Args: the root context of NOTES.txt.
 
 {{- $step := 1 -}}
 Next steps:
+{{- if $defaulted }}
+  {{ $step }}. Set global.domain to a domain you own, or a host on each component, and upgrade.
+     These still use the default, neuraltrust.ai, where you cannot create DNS records: {{ join ", " ($defaulted | uniq) }}.
+{{- $step = add $step 1 }}
+{{- end }}
 {{- if $named }}
   {{ $step }}. Create these DNS records. Each one points at the address of the object beside it.
 {{- $step = add $step 1 }}

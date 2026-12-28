@@ -89,3 +89,14 @@ assert_not_contains "$notes69" 'DNS records' "no Ingress: no DNS step"
 render_notes "$notes69" --set global.domain=
 assert_contains "$notes69" 'Give these a host name.*Ingress/trustguard' "no domain: NOTES asks for a host name"
 assert_not_contains "$notes69" 'DNS records' "no domain: no record without a name"
+
+# The default domain is not the operator's: no record under it, in any mode, and
+# a component with its own host keeps its record.
+for mode in hybrid external saas; do
+  render_notes "$notes69" --set global.deploymentMode="$mode" --set global.domain=neuraltrust.ai \
+    --set agentgateway.ingress.mcp.host=mcp.platform.example.com
+  assert_contains "$notes69" '1\. Set global.domain to a domain you own' "$mode, default domain: NOTES asks for a domain"
+  assert_contains "$notes69" 'use the default, neuraltrust.ai.*Ingress/trustguard' "$mode, default domain: names the objects"
+  assert_not_contains "$notes69" '\.neuraltrust\.ai +[A-Z][A-Za-z]+/' "$mode, default domain: no record under it"
+  assert_contains "$notes69" '^     mcp\.platform\.example\.com +Ingress/agentgateway-mcp' "$mode, default domain: a host of its own keeps its record"
+done
