@@ -862,19 +862,9 @@ infrastructure:
   # and name the endpoint under `global.clickhouse`.
   clickhouse:
     deploy: true
-    # DEPRECATED and inert (AUT-636). This block was read by exactly one of the
-    # five ClickHouse consumers, because `.Values.infrastructure` is invisible to
-    # subcharts -- so `deploy: false` plus an `external.host` left DataCore,
-    # AlertEngine and the ClickStack collector still dialling `clickhouse:9000`,
-    # a Service that is no longer rendered. It could not express the native port
-    # those three need, nor the TLS flag a managed endpoint requires, so it could
-    # never have worked as documented.
-    #
-    # Use `global.clickhouse` instead. Setting `external.host` here with no
-    # endpoint configured anywhere else is now a render-time error rather than a
-    # silent misconfiguration -- see templates/validate-values.yaml.
-    #
-    # Kept (unread) so an existing values.yaml still installs.
+    # Deprecated and unread: use `global.clickhouse`. Setting `external.host`
+    # with no endpoint configured there fails the render. Kept so an existing
+    # values.yaml still installs.
     external:
       host: ""
       port: ""
@@ -968,6 +958,7 @@ clickhouse:
     schedule: "0 2 * * *"
     database: ""
     storage:
+      # @schema {"examples": ["s3", "azblob"]}
       type: s3
       s3:
         endpoint: ""
@@ -1013,6 +1004,7 @@ clickhouse:
 # <subchart>.imagePullSecrets → global.imagePullSecrets → gcr-secret.
 # Omit the keys (do not default them) so unset falls through; set "none" (or
 # global ["none"]) to suppress. Fallback lives only in the template helper.
+# @schema {"properties": {"imagePullSecrets": {"description": "Pull secrets for this chart only. Unset follows global.imagePullSecrets, then gcr-secret."}}}
 control-plane-api:
   controlPlane:
     serviceAccount:
@@ -1068,10 +1060,11 @@ control-plane-api:
           maxUnavailable: 1
         extraEnv: []
         extraEnvFrom: []
+      # Per-service Postgres wiring for v2 external. Ignored in hybrid.
       postgresql:
-        # Per-service Postgres wiring for v2 external. Ignored in hybrid.
-        # authMode: password | iam. IAM requires IRSA + awsRegion; the Python
-        # API uses POSTGRES_CONNECTION_TYPE=aurora (emitted into postgresql-secrets).
+        # IAM requires IRSA + awsRegion; the Python API uses
+        # POSTGRES_CONNECTION_TYPE=aurora (emitted into postgresql-secrets).
+        # @schema {"examples": ["password", "iam"]}
         authMode: "password"
         awsRegion: "" # Required when authMode=iam → AWS_REGION (or set global.postgresql.awsRegion)
         secrets:
@@ -1081,6 +1074,8 @@ control-plane-api:
           database: "neuraltrust"
           host: "control-plane-postgresql"
           port: "5432"
+# Console (v2 external only).
+# @schema {"properties": {"imagePullSecrets": {"description": "Pull secrets for this chart only. Unset follows global.imagePullSecrets, then gcr-secret."}}}
 control-plane-app:
   controlPlane:
     serviceAccount:
@@ -1162,10 +1157,11 @@ control-plane-app:
           maxUnavailable: 1
         extraEnv: []
         extraEnvFrom: []
+      # Per-service Postgres wiring for v2 external.
       postgresql:
-        # Per-service Postgres wiring for v2 external.
-        # authMode: password | iam. IAM requires IRSA + awsRegion; the Next.js
-        # app uses POSTGRES_AUTH_MODE=iam and mints a token for Prisma migrate.
+        # IAM requires IRSA + awsRegion; the Next.js app uses
+        # POSTGRES_AUTH_MODE=iam and mints a token for Prisma migrate.
+        # @schema {"examples": ["password", "iam"]}
         authMode: "password"
         awsRegion: "" # Required when authMode=iam → AWS_REGION (or set global.postgresql.awsRegion)
         secrets:
@@ -1187,6 +1183,7 @@ agentgateway:
   # Empty host/port/sslMode/username/tls inherit from global.postgresql /
   # global.redis, then fall back to the in-cluster Services. Set them here only
   # to point this one service somewhere else.
+  # @schema {"properties": {"iamAuth": {"description": "Token login for this service. Unset follows global.postgresql.authMode.", "examples": [true, false]}}}
   database:
     sslMode: ""
     # Unset ⇒ global.postgresql.authMode (AUT-392). Explicit true/false wins.
@@ -1212,7 +1209,9 @@ agentgateway:
 trustguard:
   image:
     tag: "v1.20.0"
-  # Empty host/port/sslMode/username/tls inherit — see the agentgateway note.
+  # Empty host/port/sslMode/username/tls inherit from global.postgresql /
+  # global.redis, then fall back to the in-cluster Services.
+  # @schema {"properties": {"iamAuth": {"description": "Token login for this service. Unset follows global.postgresql.authMode.", "examples": [true, false]}}}
   database:
     sslMode: ""
     # Unset ⇒ global.postgresql.authMode (AUT-392). Explicit true/false wins.
@@ -1237,8 +1236,8 @@ dataagent:
     # Empty derives from global.saasRegion (databridge.<saas domain>:443).
     addr: ""
     serverName: ""
+  # Empty inherits global.postgresql, then control-plane-postgresql:5432.
   database:
-    # Empty inherits global.postgresql, then control-plane-postgresql:5432.
     sslMode: ""
 # DataCore (v2 external only): residency API over local ClickHouse + Postgres
 # (deployment metadata). Own `datacore` database/role — not the hybrid shared
@@ -1246,9 +1245,10 @@ dataagent:
 datacore:
   image:
     tag: "v0.54.0"
+  # Empty inherits global.postgresql, then control-plane-postgresql:5432.
+  # name/user stay per-service: external gives each service its own role+DB.
+  # @schema {"properties": {"iamAuth": {"description": "Token login for this service. Unset follows global.postgresql.authMode.", "examples": [true, false]}}}
   database:
-    # Empty inherits global.postgresql, then control-plane-postgresql:5432.
-    # name/user stay per-service: external gives each service its own role+DB.
     host: ""
     port: ""
     name: "datacore"
@@ -1276,6 +1276,7 @@ databridge:
   auth:
     # introspect (default) or jwt. "token" and "dev" are refused in saas mode:
     # both let any enrolled data plane assert its own tenant.
+    # @schema {"examples": ["introspect", "jwt"]}
     mode: "introspect"
   # Agents dial this Service over TLS (no ingress). Default autoGenerate mints
   # a self-signed CA; export with scripts/export-controlplane-ca.sh. BYO:
@@ -1288,9 +1289,9 @@ databridge:
       issuerRef:
         name: ""
   service:
+    # L4 passthrough. Empty annotations ⇒ AWS NLB from
+    # global.controlPlane.loadBalancerScheme (internal).
     southbound:
-      # L4 passthrough. Empty annotations ⇒ AWS NLB from
-      # global.controlPlane.loadBalancerScheme (internal).
       type: LoadBalancer
       annotations: {}
       loadBalancerSourceRanges: []
@@ -1334,9 +1335,10 @@ alertengine:
   enabled: true
   image:
     tag: "v0.17.1"
+  # Empty inherits global.postgresql, then control-plane-postgresql:5432.
+  # name/user stay per-service: external gives each service its own role+DB.
+  # @schema {"properties": {"iamAuth": {"description": "Token login for this service. Unset follows global.postgresql.authMode.", "examples": [true, false]}}}
   database:
-    # Empty inherits global.postgresql, then control-plane-postgresql:5432.
-    # name/user stay per-service: external gives each service its own role+DB.
     host: ""
     port: ""
     name: "alertengine"
@@ -1410,6 +1412,9 @@ data-plane-api:
             enabled: true
             secretName: ""
         database:
+          # Empty or auto ⇒ postgres in hybrid, unless clickhouse.host above is an
+          # external one; clickhouse in every other mode.
+          # @schema {"examples": ["postgres", "clickhouse", "auto"]}
           backend: ""
           postgresql:
             host: ""
@@ -1540,10 +1545,13 @@ firewall:
         doubleCheck: false # Re-check texts flagged by jailbreak, toxicity, IPI, topic guard.
         # System One: typesafe | liquid | cloudflare | openai | microsoft | google
         # General LLM: azure_foundry | vertex | gemini | openai_chat | anthropic
+        # @schema {"examples": ["typesafe", "liquid", "cloudflare", "openai", "microsoft", "google", "azure_foundry", "vertex", "gemini", "openai_chat", "anthropic"]}
         provider: typesafe
         model: "" # Provider default for System One; required deployment/model for LLMs.
         url: "" # Provider default; required resource endpoint for azure_foundry.
-        auth: api_key # api_key | entra (microsoft and azure_foundry only)
+        # entra works with microsoft and azure_foundry only.
+        # @schema {"examples": ["api_key", "entra"]}
+        auth: api_key
         apiKeyExistingSecret:
           name: "" # Secret in the release namespace; required for API-key auth except vertex.
           key: DECISION_SERVICE_API_KEY
@@ -1608,8 +1616,7 @@ firewall:
       autoscaling:
         enabled: false
         minReplicas: 1
-        # Cap at 2: customer GPU pools are smaller than SaaS; memory metric
-        # omitted because ML model RSS is constant per pod (wave-2 rule 1).
+        # Scales on CPU only: a model's memory use is constant per pod.
         maxReplicas: 2
         targetCPUUtilizationPercentage: 80
       podDisruptionBudget:
@@ -1635,7 +1642,9 @@ firewall:
     redis:
       enabled: true
       db: "0"
-      login: "" # "" (password, or GCP IAM via global.redis.authMode) | aws | azure
+      # Empty: a password, or GCP IAM through global.redis.authMode.
+      # @schema {"examples": ["aws", "azure"]}
+      login: ""
       iamUser: ""
       iamCacheName: ""
       iamRegion: ""
@@ -1647,6 +1656,7 @@ firewall:
       # "" follows the resolved endpoint: on external/saas the in-release
       # ClickStack collector resolves, so the SDK comes up; in hybrid nothing
       # resolves and it stays off. Set "true"/"false" to decide explicitly.
+      # @schema {"examples": ["true", "false"]}
       otelEnabled: ""
     secrets:
       jwtSecret: ""

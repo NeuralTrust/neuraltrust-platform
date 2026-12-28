@@ -410,9 +410,11 @@ GPU workers via
 
 Scenario walkthroughs: [VALUES_SCENARIOS.md](./VALUES_SCENARIOS.md).
 
-[`values.schema.json`](./values.schema.json) describes every key under `global`,
-with its default. Helm checks your values against it, and editors that support
-JSON Schema for YAML can use it for completion.
+Every key and its default: [values reference](./docs/values-reference.md).
+
+[`values.schema.json`](./values.schema.json) holds the same descriptions.
+Helm checks your values against it, and editors that support JSON Schema for
+YAML can use it for completion.
 
 ## Further reading
 
@@ -424,6 +426,7 @@ In this repo:
 - [Deployment guide](./DEPLOYMENT.md) — step-by-step across both modes
 - [Secrets management](./SECRETS.md)
 - [Values scenarios](./VALUES_SCENARIOS.md)
+- [Values reference](./docs/values-reference.md)
 - [Architecture and topology contract](./docs/architecture.md)
 - [Cluster sizing](./docs/sizing.md)
 - [Hybrid network allowlist](./docs/hybrid-network.md)

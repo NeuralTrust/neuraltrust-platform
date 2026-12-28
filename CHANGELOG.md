@@ -10,7 +10,17 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
   to create and the object whose address each one points at (wildcard hosts, and
   the config-sync and DataBridge names of a `saas` install, included), one
   readiness command per enabled product, and links to troubleshooting. They cover
-  Ingress, Gateway API and OpenShift Routes. No installed resource changes.
+  Ingress, Gateway API and OpenShift Routes. While `global.domain` is still the
+  default, they ask you to set it instead. No installed resource changes.
+- **Values reference.** [`docs/values-reference.md`](./docs/values-reference.md)
+  lists every key in `values.yaml` with its default, what it does and, where they
+  are fixed, the values it accepts. It is generated from `values.yaml`.
+
+### Changed
+
+- **`values.schema.json` now covers the subchart blocks** as well as `global`, so
+  editors can complete and describe those keys too. It refuses nothing new, and no
+  values change is needed.
 
 ## [v4.16.0] — 2026-12-28
 

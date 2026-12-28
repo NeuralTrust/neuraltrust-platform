@@ -8,14 +8,15 @@ SCHEMA="$SOURCE_CHART_DIR/values.schema.json"
 
 # Helm refuses an install or upgrade whose values break values.schema.json, so
 # the schema may only refuse what the templates already refuse. Every scenario
-# in this suite renders through the schema; these cover the schema itself.
+# in this suite renders through the schema; these cover the schema itself, and
+# docs/values-reference.md, which the same script generates.
 
-blue "==> Scenario 68: values.schema.json matches values.yaml"
+blue "==> Scenario 68: values.schema.json and docs/values-reference.md match values.yaml"
 if ! ruby "$SOURCE_CHART_DIR/scripts/generate-values-schema.rb" --check; then
-  red "FAIL: values.schema.json is stale"
+  red "FAIL: a file generated from values.yaml is stale"
   exit 1
 fi
-green "ok  - values.schema.json is up to date"
+green "ok  - both generated files are up to date"
 
 # One value per assertion that breaks it. A new assertion in the schema needs a
 # line here, which 68b then holds to the rule above in every deployment mode.
