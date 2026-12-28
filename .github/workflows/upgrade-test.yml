@@ -1,0 +1,60 @@
+name: Upgrade test
+
+# Installs a released chart on a kind cluster and upgrades it to this checkout.
+# See scripts/upgrade-test.rb for what it checks and what it does not.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "Chart.yaml"
+      - "Chart.lock"
+      - "values*.yaml"
+      - "templates/**"
+      - "charts/**"
+      - "scripts/upgrade-test.rb"
+      - ".github/workflows/upgrade-test.yml"
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: upgrade-test-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  upgrade:
+    name: from ${{ matrix.base }} (Helm ${{ matrix.helm_version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # The latest release, and the last release of the minor before it.
+        base: [release, previous-minor]
+        # Helm 4 applies on the server, Helm 3 patches from the client.
+        helm_version: [v4.2.3, v3.21.3]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # the release tags and their trees
+          persist-credentials: false
+      - uses: azure/setup-helm@v4
+        with:
+          version: ${{ matrix.helm_version }}
+      # kind and kubectl come with the runner image.
+      - name: Create the cluster
+        run: |
+          kind version
+          kind create cluster --name upgrade-test --wait 120s
+          kubectl --context kind-upgrade-test version
+      - name: Upgrade
+        env:
+          BASE: ${{ matrix.base }}
+        run: |
+          ruby scripts/upgrade-test.rb --context kind-upgrade-test --base "$BASE" --summary summary.md || status=$?
+          if [ -f summary.md ]; then tee -a "$GITHUB_STEP_SUMMARY" < summary.md; fi
+          exit "${status:-0}"
