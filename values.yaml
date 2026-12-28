@@ -1494,7 +1494,8 @@ data-plane-api:
         # TrustTest calls evaluation targets, token endpoints and LLM base URLs
         # only at public addresses by default. To test apps on your own network,
         # list their ranges in allowedNetworks. allowPrivateNetworks opens every
-        # RFC 1918 and ULA range, the cluster's own pod and Service IPs included.
+        # RFC 1918 and ULA range, the cluster's own pod and Service IPs included,
+        # and GKE's default Service range (34.118.224.0/20).
         # Cloud metadata, loopback, link-local, *.svc, *.cluster.local and
         # single-label names stay blocked either way. Evaluation Jobs get the
         # same settings.

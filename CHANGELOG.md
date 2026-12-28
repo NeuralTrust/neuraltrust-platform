@@ -15,6 +15,34 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
   `global.products`. No values change is needed, and unknown keys elsewhere are
   still ignored.
 
+### Changed
+
+- **Default images.** Console `v4.23.0` (was `v4.13.0`), TrustGate `v1.12.1`
+  (was `v1.11.0`), DataCore `v0.54.0` (was `v0.53.0`), `control-plane-api`
+  `v1.35.1` (was `v1.35.0`), `data-plane-api` `v2.1.1` (was `v2.1.0`), watchdog
+  `v0.62.2` (was `v0.62.0`) and ClickHouse `26.11.33` (was `26.11.22`). No
+  values change is needed. The in-cluster ClickHouse restarts once.
+  - **TrustGate holds an LLM Budget's tokens and dollars when a request
+    arrives**, so parallel requests can no longer overshoot it. A request whose
+    declared output limit (`max_tokens` and its equivalents) does not fit in
+    what is left of the budget now gets a 429, where it used to pass. Lower the
+    client's limit or raise the budget.
+  - **Scheduled evaluations run at most once an hour.** The API refuses a new
+    schedule that is more frequent, and one already saved runs on the first
+    minute it matches in each hour.
+  - **`data-plane-api` blocks evaluation targets in GKE's default Service range**
+    (`34.118.224.0/20`), as it already did for private ranges. To test an app
+    there, add its range to
+    `data-plane-api.dataPlane.components.api.egress.allowedNetworks`.
+  - **`data-plane-api` refuses request bodies over 100 MiB** with a 413. Set
+    `MAX_REQUEST_BODY_BYTES` in `data-plane-api.dataPlane.components.api.extraEnv`
+    to change the limit.
+  - **New installs no longer create ClickHouse tables that nothing writes to.**
+    An upgrade leaves the existing ones and their data in place.
+  - **The console can open Linear and Jira tickets from an alert**, once someone
+    connects the tool. It then needs outbound HTTPS to `api.linear.app` or to
+    your `*.atlassian.net` site.
+
 ### Security
 
 - **`control-plane-api` and `control-plane-app` run under the `RuntimeDefault`
