@@ -4,6 +4,17 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Added
+
+- **`values.schema.json`** describes every key under `global`: what it does, its
+  default and, where they are fixed, the values it accepts. Editors that read
+  Helm schemas can use it for completion and inline help. `helm install`,
+  `upgrade`, `lint` and `template` also check your values against it. It refuses
+  only what the chart already refused: an unknown `global.deploymentMode` or
+  `global.email.provider`, and an unknown or non-boolean key under
+  `global.products`. No values change is needed, and unknown keys elsewhere are
+  still ignored.
+
 ### Security
 
 - **`control-plane-api` and `control-plane-app` run under the `RuntimeDefault`

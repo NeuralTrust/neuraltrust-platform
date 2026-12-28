@@ -6,6 +6,8 @@ on:
     paths:
       - "Chart.yaml"
       - "values*.yaml"
+      - "values.schema.json"
+      - "scripts/generate-values-schema.rb"
       - "templates/**"
       - "charts/**"
       - "scripts/test-helm-render.sh"
