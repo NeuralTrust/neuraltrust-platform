@@ -195,9 +195,13 @@ Dir.mktmpdir do |tmp|
   sh!('git', '-C', CHART_DIR, 'archive', '--output', tar, base_ref)
   sh!('tar', '-xf', tar, '-C', base_chart)
   # The head runs from a copy so dependency builds never touch the working tree.
+  # Uncommitted changes are tested too; ignored files are left out.
   head_chart = File.join(tmp, 'head')
   Dir.mkdir(head_chart)
-  sh!('tar', '-C', CHART_DIR, '--exclude=./.git', '--exclude=./accounts', '--exclude=./regions', '--exclude=./local', '-cf', tar, '.')
+  files = sh!('git', '-C', CHART_DIR, 'ls-files', '--cached', '--others', '--exclude-standard').lines(chomp: true)
+  list = File.join(tmp, 'files')
+  File.write(list, files.select { |f| File.exist?(File.join(CHART_DIR, f)) }.join("\n"))
+  sh!('tar', '-C', CHART_DIR, '-cf', tar, '-T', list)
   sh!('tar', '-xf', tar, '-C', head_chart)
   [base_chart, head_chart].each do |chart|
     ok, = run('helm', 'dependency', 'build', chart)
