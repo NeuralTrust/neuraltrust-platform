@@ -89,6 +89,14 @@ assert_not_contains "$notes69" 'DNS records' "no Ingress: no DNS step"
 render_notes "$notes69" --set global.domain=
 assert_contains "$notes69" 'Give these a host name.*Ingress/trustguard' "no domain: NOTES asks for a host name"
 assert_not_contains "$notes69" 'DNS records' "no domain: no record without a name"
+render_notes "$notes69" --set global.domain= "${gateway[@]}"
+assert_contains "$notes69" 'Give these a host name.*HTTPRoute/agentgateway-gateway, HTTPRoute/agentgateway-mcp' \
+  "gateway-api, no domain: NOTES names the routes left with only a wildcard"
+render_notes "$notes69" --set global.domain= --set global.deploymentMode=external --set global.platform=openshift \
+  --set control-plane-app.controlPlane.components.app.ingress.enabled=false
+assert_contains "$notes69" 'Give these a host name.*Route/agentgateway-proxy-llm.*Route/control-plane-app-route' \
+  "openshift, no domain: NOTES names the Routes without a domain"
+assert_not_contains "$notes69" 'DNS records' "openshift, no domain: no record for a single-label host"
 
 # The default domain is not the operator's: no record under it, in any mode, and
 # a component with its own host keeps its record.

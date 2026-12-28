@@ -9,7 +9,7 @@ $sources.
 
 Args: the root context of NOTES.txt (reads .Template.BasePath and .Subcharts).
 Returns YAML: records, a list of {host, kind, name} in render order. An object
-with no host yields one record with an empty host.
+with no host an operator can create yields one record with an empty host.
 */}}
 {{- define "neuraltrust-platform.publicHosts" -}}
 {{- $root := . -}}
@@ -46,10 +46,15 @@ with no host yields one record with an empty host.
     {{- with dig "metadata" "annotations" "neuraltrust.ai/config-sync-host" "" $object -}}{{- $hosts = list . -}}{{- end -}}
   {{- end -}}
 {{- end -}}
-{{- /* Without global.domain the gateway's wildcard host has no suffix ("*.llm."),
-       which is not a name anyone can create. */ -}}
+{{- /* Without global.domain a host has no suffix ("*.llm.") or is a single label
+       ("control-plane-app"). Neither is a name anyone can create, so an object
+       with only such hosts counts as one without a host. */ -}}
+{{- $usable := list -}}
 {{- range $host := $hosts | uniq -}}
-  {{- if hasSuffix "." $host -}}{{- continue -}}{{- end -}}
+  {{- if or (not $host) (and (contains "." $host) (not (hasSuffix "." $host))) -}}{{- $usable = append $usable $host -}}{{- end -}}
+{{- end -}}
+{{- if and $hosts (not $usable) -}}{{- $usable = list "" -}}{{- end -}}
+{{- range $host := $usable -}}
   {{- $records = append $records (dict "host" $host "kind" $kind "name" $object.metadata.name) -}}
 {{- end -}}
 {{- end -}}
@@ -143,7 +148,7 @@ Next steps:
 {{- end }}
 {{- end }}
 {{- if $unnamed }}
-  {{ $step }}. Give these a host name. They have none, so they answer for any name: {{ join ", " $unnamed }}.
+  {{ $step }}. Give these a host name. They have none, or one without a domain: {{ join ", " $unnamed }}.
      Set global.domain, or a host on each component, and upgrade.
 {{- $step = add $step 1 }}
 {{- end }}
