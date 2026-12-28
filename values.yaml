@@ -6,6 +6,7 @@ global:
   # (helm install/upgrade, Argo CD and Flux pass the cluster's APIs), otherwise
   # "kubernetes". An offline `helm template` sees no cluster, so set "gcp"
   # explicitly when rendering for GKE that way.
+  # @schema {"examples": ["aws", "gcp", "azure", "openshift", "kubernetes"]}
   platform: ""
   # "hybrid" (default) → data planes in-cluster; control planes hosted.
   # "external" → control + data planes + in-cluster analytics (no DataAgent).
@@ -20,6 +21,7 @@ global:
   #   Postgres: the cluster's Redis (global.redis.host) and collector
   #   (global.clickstack.endpoint), the plane's own hosts, and SERVER_SECRET_KEY
   #   from global.platformSecret.existingSecret. See values-dedicated.yaml.example.
+  # @schema {"enum": ["hybrid", "external", "saas", "dedicated", "", null]}
   deploymentMode: "hybrid"
   # Which NeuralTrust SaaS the hybrid control-plane traffic goes to:
   #   "eu" (default) → *.neuraltrust.ai
@@ -28,6 +30,7 @@ global:
   # Any other value is rejected at render. Inert in external mode.
   # The config-sync token and DataAgent enrolment token must be issued by that
   # same region; per-endpoint overrides below still win when set.
+  # @schema {"examples": ["eu", "us"]}
   saasRegion: "eu"
   controlPlane:
     # Point a hybrid data plane at a control plane that is not NeuralTrust's
@@ -49,6 +52,7 @@ global:
     # annotations layer on top.
     #   internal          — private hybrid reachability (default)
     #   internet-facing   — data planes over the public internet
+    # @schema {"examples": ["internal", "internet-facing"]}
     loadBalancerScheme: "internal"
     # --- dial hosts (DNS not ready yet / raw NLB) ---------------------------
     # When Route53 / private DNS for *.<domain> is missing, dial the load
@@ -77,6 +81,7 @@ global:
   # "resend" with no credentials keeps email off; the app logs and skips.
   email:
     # resend | ses | smtp
+    # @schema {"enum": ["resend", "ses", "smtp", "", null]}
     provider: "resend"
     # "From" address. Empty falls back to the legacy
     # controlPlane.secrets.resendAlertSender, then to the app's own default.
@@ -122,10 +127,12 @@ global:
   # change or be removed in a future release. The console reads runtime
   # activity from DataCore, not data-plane-api. Firewall follows TrustGuard
   # (see firewall below).
+  # @schema {"propertyNames": {"enum": ["trustgate", "trustguard", "dataPlane"]}, "properties": {"trustgate": {"type": ["boolean", "null"]}, "trustguard": {"type": ["boolean", "null"]}, "dataPlane": {"type": ["boolean", "null"]}}}
   products: {}
   # trustgate: true
   # trustguard: true
   # dataPlane: true
+
   # Where TrustGuard (and TrustGate complexity scoring) reach the firewall.
   # Unset, in every mode: the NeuralTrust-hosted firewall. TrustGuard then needs
   # its FIREWALL_JWT in trustguard.firewall.jwtExistingSecret (or .jwt): hybrid
@@ -136,8 +143,10 @@ global:
   # global.platformSecret) points both at a firewall you run yourself.
   # Hosted endpoints, also over Private Service Connect (VALUES_SCENARIOS.md):
   # https://firewall.neuraltrust.ai (EU), https://firewall.us.neuraltrust.ai (US).
+  # @schema {"properties": {"deploy": {"description": "true runs the firewall in this cluster.", "examples": [true, false]}}}
   firewall:
     # deploy: true
+
     baseURL: "" # firewall you run, e.g. http://firewall.<namespace>.svc.cluster.local
     existingSecret:
       name: "" # Secret in this namespace holding that firewall's JWT_SECRET
@@ -151,6 +160,7 @@ global:
     trustguardClientSecretName: ""
   # Hybrid raw-telemetry destination. local (default) keeps payloads in Postgres.
   telemetry:
+    # @schema {"examples": ["local"]}
     raw: local
     # How long TrustGate and TrustGuard keep raw records in that Postgres store;
     # older rows are deleted hourly. Empty keeps 90 days. Whole hours ("4320h"
@@ -195,6 +205,7 @@ global:
   imageRegistry: "" # Global registry mirror; empty = per-component defaults
   # "all" also moves the OTel collector images onto imageRegistry. Unset keeps
   # them on the default registry, as before.
+  # @schema {"examples": ["all"]}
   imageRegistryScope: ""
   # Optional global pull-secret list. Accepts names or {name:} maps. A "none"
   # element suppresses pull secrets entirely (IAM / Workload Identity clusters).
@@ -219,6 +230,7 @@ global:
   # See SECRETS.md.
   secrets:
     generator:
+      # @schema {"examples": ["auto", true, false]}
       enabled: auto
   # Opt-in check before an install or upgrade with plain Helm, Flux or Argo CD
   # (a PreSync hook there). A Job checks, from inside the cluster, that the pods
@@ -292,6 +304,7 @@ global:
     # true   ⇒ required. The render fails when no signing key is available, which
     #          can only happen with generateSigningKey: false and no key of yours.
     # false  ⇒ never. With no client id the app answers 503 on the OAuth routes.
+    # @schema {"examples": [true, false]}
     enabled:
     # Generate the RS256 signing key in-cluster on first install, via a hook Job
     # that reuses the app image this chart already deploys — no extra image to
@@ -344,6 +357,7 @@ global:
     # true   ⇒ required. The render fails when no key pair is available, which
     #          needs generateKeys: false and no keys of yours.
     # false  ⇒ never. The Credentials tab stays disabled; console JWTs still work.
+    # @schema {"examples": [true, false]}
     enabled:
     # Generate the RSA PKCS#8 private key and matching public key in-cluster on
     # first install, via a hook Job that reuses the app image. Skipped as soon
@@ -382,6 +396,7 @@ global:
   # `*.database` identities. Set `deploy: false` and `host`/credentials (or
   # existingSecret) for a hosted instance. Application migrations own tables;
   # there is no chart-managed schema init.
+  # @schema {"properties": {"schemaPreflight": {"description": "Read-only check, before any workload starts, that the console's and TrustGuard's roles can create their schemas in a PostgreSQL you provision.", "properties": {"enabled": {"description": "auto: first install and helm template; true: every install and upgrade; false: never.", "examples": ["auto", true, false]}, "resources": {"description": "Empty: 50m/32Mi requests, 250m/64Mi limits."}}}}}
   postgresql:
     deploy: true
     host: "" # Empty + deploy=true resolves to the in-cluster "control-plane-postgresql" Service
@@ -389,6 +404,7 @@ global:
     user: neuraltrust
     database: neuraltrust
     password: "" # Empty auto-generates and stores it in postgresql-secrets
+    # @schema {"examples": ["prefer", "require", "verify-ca", "verify-full"]}
     sslMode: prefer
     # Prisma pool size baked into the generated DSN. Multiplies with app
     # replicas against the server's max_connections — lower it when many
@@ -399,6 +415,7 @@ global:
     # in hybrid reaches the gateways, DataAgents and data-plane-api as AWS_REGION.
     # Hybrid IAM needs sslMode require/verify-ca/verify-full; DataAgent floor
     # v0.8.0, data-plane-api floor v1.60.0.
+    # @schema {"examples": ["password", "iam"]}
     authMode: "password"
     awsRegion: ""
     # Entra ID scope requested for the Postgres token, when the token provider is
@@ -477,6 +494,7 @@ global:
     #   enabled: auto # auto: first install and helm template; true: every
     #                 # install and upgrade; false: never
     #   resources: {} # Empty → 50m/32Mi requests, 250m/64Mi limits
+
     # In-cluster PostgreSQL Deployment image/resources/persistence knobs.
     image:
       repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/postgres
@@ -513,6 +531,7 @@ global:
     # password (REDIS_LOGIN=gcp): Memorystore for Redis Cluster or Valkey with
     # IAM auth. Needs tls "true"; the service accounts need
     # roles/redis.dbConnectionUser.
+    # @schema {"examples": ["password", "iam"]}
     authMode: "password"
     # true for a Redis Cluster (Memorystore for Redis Cluster): a cluster client
     # seeded from host:port, the discovery endpoint. Database 0 only.
@@ -642,6 +661,7 @@ global:
   # the chart defaults meet it. An older pinned tag rejects POSTGRES_LOGIN=azure at boot, which is
   # fail-closed but stops the pod.
   azureIdentity:
+    # @schema {"examples": ["workload-identity", "managed-identity", "service-principal"]}
     method: "" # "" | workload-identity | managed-identity | service-principal
     clientId: ""
     tenantId: ""
@@ -669,12 +689,14 @@ global:
   # control-plane-api, control-plane-app, data-plane-api).
   # An older pinned tag fails closed at boot.
   gcpIdentity:
+    # @schema {"examples": ["workload-identity"]}
     method: "" # "" | workload-identity
     serviceAccount: "" # Google service account email, for applyGlobally
     applyGlobally: false # true ⇒ annotate every chart ServiceAccount
   psc:
     negNames: {}
   ingress:
+    # @schema {"examples": ["aws", "gcp", "azure", "openshift", "none", "gateway-api"]}
     provider: "" # "" (from global.platform) | aws | gcp | azure | openshift | none | gateway-api
     className: ""
     annotations: {}
@@ -753,6 +775,7 @@ global:
     supportTelemetry:
       enabled: false
       # eu or us: where the metrics go. Required when enabled in external/saas.
+      # @schema {"examples": ["eu", "us"]}
       region: ""
       enrolment:
         # Preferred: a Secret you create in the release namespace holding the
@@ -890,7 +913,7 @@ clickhouse:
     repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/clickhouse-server
     # Keep below 26.12: from that version the image has no shell, and the
     # containers that wait for, migrate and back up ClickHouse run shell scripts.
-    tag: "26.11.22"
+    tag: "26.11.33"
     pullPolicy: IfNotPresent
   global:
     imagePullSecrets: []
@@ -1023,7 +1046,7 @@ control-plane-api:
         replicas: 2
         image:
           repository: "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/control-plane-api"
-          tag: "v1.35.0"
+          tag: "v1.35.1"
           pullPolicy: IfNotPresent
         config:
           controlPlaneApiUrl: ""
@@ -1083,7 +1106,7 @@ control-plane-app:
         replicas: 2
         image:
           repository: "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/app"
-          tag: "v4.13.0"
+          tag: "v4.23.0"
           pullPolicy: IfNotPresent
         config:
           nodeEnv: production
@@ -1160,7 +1183,7 @@ control-plane-app:
 # stays agentgateway for now; K8s names stay agentgateway-*.
 agentgateway:
   image:
-    tag: "v1.11.0"
+    tag: "v1.12.1"
   # Empty host/port/sslMode/username/tls inherit from global.postgresql /
   # global.redis, then fall back to the in-cluster Services. Set them here only
   # to point this one service somewhere else.
@@ -1222,7 +1245,7 @@ dataagent:
 # `global.postgresql` block.
 datacore:
   image:
-    tag: "v0.53.0"
+    tag: "v0.54.0"
   database:
     # Empty inherits global.postgresql, then control-plane-postgresql:5432.
     # name/user stay per-service: external gives each service its own role+DB.
@@ -1420,7 +1443,7 @@ data-plane-api:
               resources: {}
         image:
           repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/data-plane-api
-          tag: v2.1.0
+          tag: v2.1.1
           pullPolicy: IfNotPresent
         accessMode: ReadWriteOnce
         storage: 10Gi
@@ -1471,7 +1494,8 @@ data-plane-api:
         # TrustTest calls evaluation targets, token endpoints and LLM base URLs
         # only at public addresses by default. To test apps on your own network,
         # list their ranges in allowedNetworks. allowPrivateNetworks opens every
-        # RFC 1918 and ULA range, the cluster's own pod and Service IPs included.
+        # RFC 1918 and ULA range, the cluster's own pod and Service IPs included,
+        # and GKE's default Service range (34.118.224.0/20).
         # Cloud metadata, loopback, link-local, *.svc, *.cluster.local and
         # single-label names stay blocked either way. Evaluation Jobs get the
         # same settings.

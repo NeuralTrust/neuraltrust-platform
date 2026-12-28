@@ -121,8 +121,9 @@ you must.
 | NOTES say "external" on a saas install | Chart older than the saas-aware NOTES change; ignore and use this runbook |
 
 Live tables: `otel.otel_logs` → `default.trustgate_events` /
-`default.trustguard_events` (plus `*_raw` for bodies). Empty
-`neuraltrust.agentgateway_requests` does **not** mean telemetry is broken.
+`default.trustguard_events` (plus `*_raw` for bodies). An empty or missing
+`neuraltrust.agentgateway_requests` does **not** mean telemetry is broken:
+nothing writes to it, and new installs no longer create it.
 
 ## Rollback
 

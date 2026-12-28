@@ -57,6 +57,11 @@ spec:
             matchLabels:
               app: control-plane-api
       {{- include "neuraltrust-platform.controlPlane.imagePullSecrets" (dict "root" .Values "global" (.Values.global | default dict)) | nindent 6 }}
+      {{- /* AUT-1178: Pod Security "restricted" wants a seccomp profile on every
+             container; set on the pod, init containers inherit it. */}}
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       {{- $pgSecretName := "postgresql-secrets" }}
       {{- if .Values.controlPlane }}
         {{- if .Values.controlPlane.components }}
@@ -155,7 +160,7 @@ spec:
       containers:
       - name: control-plane-api
         {{- $apiImageRepo := "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/control-plane-api" }}
-        {{- $apiImageTag := "v1.35.0" }}
+        {{- $apiImageTag := "v1.35.1" }}
         {{- $apiPullPolicy := "IfNotPresent" }}
         {{- if and .Values.controlPlane .Values.controlPlane.components .Values.controlPlane.components.api .Values.controlPlane.components.api.image }}
           {{- if .Values.controlPlane.components.api.image.repository }}{{- $apiImageRepo = .Values.controlPlane.components.api.image.repository }}{{- end }}

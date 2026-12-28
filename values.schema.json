@@ -1,0 +1,656 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$comment": "Generated from values.yaml by scripts/generate-values-schema.rb. Do not edit.",
+  "title": "neuraltrust-platform values",
+  "properties": {
+    "global": {
+      "properties": {
+        "platform": {"description":"Cloud / Kubernetes flavour: \"aws\" | \"gcp\" | \"azure\" | \"openshift\" | \"kubernetes\".\nEmpty detects it: \"gcp\" when the cluster serves GKE's BackendConfig API\n(helm install/upgrade, Argo CD and Flux pass the cluster's APIs), otherwise\n\"kubernetes\". An offline `helm template` sees no cluster, so set \"gcp\"\nexplicitly when rendering for GKE that way.","default":"","examples":["aws","gcp","azure","openshift","kubernetes"]},
+        "deploymentMode": {"description":"\"hybrid\" (default) → data planes in-cluster; control planes hosted.\n\"external\" → control + data planes + in-cluster analytics (no DataAgent).\n\"saas\" → everything external renders, plus DataBridge, the ClickStack ingest\ngateway and DataCore in hybrid residency, so this cluster can serve data\nplanes that live somewhere else. Happy path: set global.domain only\n(UI hosts + hybrid dial names). Override with controlPlane.domain for\nsplit-DNS.\n\"dedicated\" → one TrustGate or TrustGuard data plane for a single instance,\nin a cluster that already runs its control plane, Redis and collector (one\nrelease per instance, usually from a controller). No DataAgent, no\nPostgres: the cluster's Redis (global.redis.host) and collector\n(global.clickstack.endpoint), the plane's own hosts, and SERVER_SECRET_KEY\nfrom global.platformSecret.existingSecret. See values-dedicated.yaml.example.","default":"hybrid","enum":["hybrid","external","saas","dedicated","",null]},
+        "saasRegion": {"description":"Which NeuralTrust SaaS the hybrid control-plane traffic goes to:\n\"eu\" (default) → *.neuraltrust.ai\n\"us\" → *.us.neuraltrust.ai (Americas)\nDrives config-sync, DataBridge enrolment and ClickStack telemetry together.\nAny other value is rejected at render. Inert in external mode.\nThe config-sync token and DataAgent enrolment token must be issued by that\nsame region; per-endpoint overrides below still win when set.","default":"eu","examples":["eu","us"]},
+        "controlPlane": {
+          "properties": {
+            "domain": {"description":"Bare DNS suffix, no scheme/port/path. On hybrid: replaces saasRegion for\nevery outbound leg. On saas: optional override of global.domain when dial\nnames differ from UI hosts (split-DNS).\ndatabridge.<domain>:443\nhttps://telemetry.<domain>\n<product>-configsync.<domain>:443\nLeave empty on hybrid to use NeuralTrust SaaS per saasRegion.\nLeave empty on saas to use global.domain.","default":""},
+            "loadBalancerScheme": {"description":"L4 LoadBalancer scheme for DataBridge southbound + config-sync expose,\nsaas only. Applied as each cloud's annotation (AWS NLB scheme, AKS\nazure-load-balancer-internal, GKE load-balancer-type); local Service\nannotations layer on top.\ninternal — private hybrid reachability (default)\ninternet-facing — data planes over the public internet","default":"internal","examples":["internal","internet-facing"]},
+            "databridgeAddr": {"description":"When Route53 / private DNS for *.<domain> is missing, dial the load\nbalancer hostname directly and keep domain for TLS SNI. host:port;\nbare host gets :443. Empty → derived from domain / saasRegion.","default":""},
+            "configSyncAddr": {"description":"e.g. k8s-….elb.amazonaws.com:443 (single product only; 2+ products fail the render)","default":""},
+            "telemetryUrl": {"description":"e.g. https://k8s-….elb.amazonaws.com  (OTLP/HTTP base)","default":""},
+            "caSecretName": {"description":"Secret (key ca.crt) holding the control-plane CA bundle. One name wires\nall three dial legs. Empty → system roots (NeuralTrust SaaS).\nProduce with scripts/export-controlplane-ca.sh on the central cluster.","default":""}
+          }
+        },
+        "superadmin": {
+          "description": "External-only bootstrap admin for control-plane-app. Ignored in hybrid\n(app does not render). Prefer existingSecret (avoids Helm release history);\ninline email+password is the escape hatch when both are non-empty.",
+          "properties": {
+            "email": {"default":""},
+            "password": {"default":""},
+            "existingSecret": {
+              "properties": {
+                "name": {"default":""},
+                "emailKey": {"default":"ONPREM_SUPERADMIN_EMAIL"},
+                "passwordKey": {"default":"ONPREM_SUPERADMIN_PASSWORD"}
+              }
+            }
+          }
+        },
+        "email": {
+          "description": "Outbound platform email (control-plane-app is the only sender). The app\ninstantiates one transport, selected by provider. Leaving provider on\n\"resend\" with no credentials keeps email off; the app logs and skips.",
+          "properties": {
+            "provider": {"description":"resend | ses | smtp","default":"resend","enum":["resend","ses","smtp","",null]},
+            "from": {"description":"\"From\" address. Empty falls back to the legacy\ncontrolPlane.secrets.resendAlertSender, then to the app's own default.","default":""},
+            "replyTo": {"description":"Optional Reply-To header.","default":""},
+            "existingSecret": {
+              "description": "Reference an operator-managed Secret instead of the inline credentials\nbelow, so nothing lands in Helm release history.",
+              "properties": {
+                "name": {"default":""},
+                "resendApiKeyKey": {"default":"RESEND_API_KEY"},
+                "smtpPasswordKey": {"default":"SMTP_PASSWORD"},
+                "sesAccessKeyIdKey": {"default":"SES_ACCESS_KEY_ID"},
+                "sesSecretAccessKeyKey": {"default":"SES_SECRET_ACCESS_KEY"}
+              }
+            },
+            "resend": {
+              "properties": {
+                "apiKey": {"description":"Falls back to controlPlane.secrets.resendApiKey when empty.","default":""}
+              }
+            },
+            "ses": {
+              "properties": {
+                "region": {"description":"Required when provider is ses. Independent of global.aws.region so SES\ncan live in a different region than the cluster.","default":""},
+                "accessKeyId": {"description":"Leave both empty to use the pod's IAM role (IRSA / instance profile).\nSetting them overrides the SDK credential chain for every AWS call in\nthe pod, including Postgres IAM auth.","default":""},
+                "secretAccessKey": {"default":""}
+              }
+            },
+            "smtp": {
+              "properties": {
+                "host": {"description":"host and port are required when provider is smtp.","default":""},
+                "port": {"default":587},
+                "secure": {"description":"false sends without TLS; anything else is treated as secure by the app.","default":true},
+                "user": {"description":"Omit user/password for an unauthenticated relay.","default":""},
+                "password": {"default":""}
+              }
+            }
+          }
+        },
+        "products": {
+          "description": "Product selection. Every flag is left unset on purpose, because unset means\nopposite things per mode for trustgate and trustguard:\nhybrid — opt-in: a product deploys only when set to true.\nexternal / saas — opt-out: both deploy unless set to false, e.g.\ntrustgate: false for a TrustGuard-only install.\ndataPlane (data-plane-api, the TrustTest red-teaming and evaluation API) is\nopt-in in every mode: it deploys only with dataPlane: true. TrustTest may\nchange or be removed in a future release. The console reads runtime\nactivity from DataCore, not data-plane-api. Firewall follows TrustGuard\n(see firewall below).",
+          "default": {},
+          "propertyNames": {"enum":["trustgate","trustguard","dataPlane"]},
+          "properties": {
+            "trustgate": {"type":["boolean","null"]},
+            "trustguard": {"type":["boolean","null"]},
+            "dataPlane": {"type":["boolean","null"]}
+          }
+        },
+        "firewall": {
+          "description": "Where TrustGuard (and TrustGate complexity scoring) reach the firewall.\nUnset, in every mode: the NeuralTrust-hosted firewall. TrustGuard then needs\nits FIREWALL_JWT in trustguard.firewall.jwtExistingSecret (or .jwt): hybrid\ntakes it from app.neuraltrust.ai, external and saas ask NeuralTrust for it.\nTrustGate's own token (agentgateway.firewall) is optional.\ndeploy: true runs the firewall in this cluster instead.\ndeploy: false with baseURL and the firewall's JWT_SECRET (existingSecret or\nglobal.platformSecret) points both at a firewall you run yourself.\nHosted endpoints, also over Private Service Connect (VALUES_SCENARIOS.md):\nhttps://firewall.neuraltrust.ai (EU), https://firewall.us.neuraltrust.ai (US).",
+          "properties": {
+            "baseURL": {"description":"firewall you run, e.g. http://firewall.<namespace>.svc.cluster.local","default":""},
+            "existingSecret": {
+              "properties": {
+                "name": {"description":"Secret in this namespace holding that firewall's JWT_SECRET","default":""},
+                "key": {"default":"JWT_SECRET"}
+              }
+            },
+            "deploy": {"description":"true runs the firewall in this cluster.","examples":[true,false]}
+          }
+        },
+        "v2": {
+          "description": "v2 knobs: shared client_credentials pair AgentGateway presents to\nTrustGuard. Both sides read the same Secret so id/secret stay in sync.\nRendered only with both products on, unless the secret or name is set here.",
+          "properties": {
+            "trustguardClientId": {"default":"agentgateway-platform"},
+            "trustguardClientSecret": {"description":"Auto-generated when empty (global.autoGenerateSecrets)","default":""},
+            "trustguardClientSecretName": {"default":""}
+          }
+        },
+        "telemetry": {
+          "description": "Hybrid raw-telemetry destination. local (default) keeps payloads in Postgres.",
+          "properties": {
+            "raw": {"default":"local","examples":["local"]},
+            "rawRetention": {"description":"How long TrustGate and TrustGuard keep raw records in that Postgres store;\nolder rows are deleted hourly. Empty keeps 90 days. Whole hours (\"4320h\"\nis 180 days), or \"0\" to keep every record. Only applies with raw: local.","default":""}
+          }
+        },
+        "clickstack": {
+          "description": "Hybrid product OTLP: apps → local clickstack-egress-collector (DataAgent\nenrolment). No direct authToken. Air-gapped → deploymentMode=external.\nIgnored in external (in-cluster clickstack-otel-collector → ClickHouse).\ndedicated: endpoint is the OTLP/HTTP base URL of the cluster's collector.",
+          "properties": {
+            "endpoint": {"default":""},
+            "protocol": {"default":""},
+            "insecure": {"default":false},
+            "egress": {
+              "properties": {
+                "fullnameOverride": {"description":"ClusterIP Service name (default clickstack-egress-collector). Products,\nwatchdog and NO_PROXY follow it. nameOverride is read as a fallback.","default":""},
+                "clientId": {"description":"non-secret oauth2client placeholder","default":"otlp-egress"},
+                "clientSecret": {"description":"non-secret oauth2client placeholder (broker ignores it)","default":"unused"},
+                "endpoint": {"description":"OTLP/HTTP base; default https://telemetry.neuraltrust.ai","default":""},
+                "listenHost": {"description":"Sidecar bind host. Override to \"0.0.0.0\" only for IPv4-only kernels.","default":"::"},
+                "tlsCaSecretName": {"description":"Secret (key ca.crt) holding the CA bundle that signs the endpoint above.\nEmpty trusts the system roots. Set it when the telemetry endpoint belongs\nto a customer-owned control plane presenting a private or chart-generated\ncertificate. The collector reads its trust store from config, not from\nglobal.customCaCert, so that setting alone does not cover this hop.\nWhen set (or when global.controlPlane.caSecretName expands here), the\nexporter keeps system roots by default — telemetry is often publicly\nsigned while DataBridge/config-sync use the chart CA.","default":""},
+                "tlsIncludeSystemCaCerts": {"description":"When tlsCaSecretName / caSecretName is active, also trust system roots\n(otelcol include_system_ca_certs_pool). false = closed private-PKI only.","default":true},
+                "image": {
+                  "properties": {
+                    "repository": {"default":"europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/opentelemetry-collector-contrib"},
+                    "tag": {},
+                    "pullPolicy": {"default":"IfNotPresent"}
+                  }
+                },
+                "resources": {"default":{}}
+              }
+            }
+          }
+        },
+        "domain": {"description":"Base domain used for URL generation (<hostPrefix>.<domain>).","default":"neuraltrust.ai"},
+        "imageRegistry": {"description":"Global registry mirror; empty = per-component defaults","default":""},
+        "imageRegistryScope": {"description":"\"all\" also moves the OTel collector images onto imageRegistry. Unset keeps\nthem on the default registry, as before.","default":"","examples":["all"]},
+        "imagePullSecrets": {"description":"Optional global pull-secret list. Accepts names or {name:} maps. A \"none\"\nelement suppresses pull secrets entirely (IAM / Workload Identity clusters).","default":[]},
+        "autoGenerateSecrets": {"default":true},
+        "preserveExistingSecrets": {"default":false},
+        "secrets": {
+          "description": "A hook Job creates every generated credential in the cluster once, into\n`platform-secrets`, so `helm template` (ArgoCD, Flux) can never rotate one.\nauto: on for external, saas and dedicated, except a `helm upgrade` of a\nrelease that predates it, which keeps working as before; true opts that one\nin (adopting the live values), and is how a hybrid install turns it on (set\nit under ArgoCD; the Job runs the control-plane app image); false turns it\noff.\nSee SECRETS.md.",
+          "properties": {
+            "generator": {
+              "properties": {
+                "enabled": {"default":"auto","examples":["auto",true,false]}
+              }
+            }
+          }
+        },
+        "preflight": {
+          "description": "Opt-in check before an install or upgrade with plain Helm, Flux or Argo CD\n(a PreSync hook there). A Job checks, from inside the cluster, that the pods\ncan reach what the release dials outside it (config sync, DataBridge,\ntelemetry, through global.proxy and the control-plane CA), and reach and log\nin to the PostgreSQL, Redis and ClickHouse it does not run itself. A failure\nstops the install or upgrade before anything changes and says which step\nfailed: `kubectl logs job/neuraltrust-platform-preflight`. ntctl runs the\nsame checks itself, so there is no need for this with ntctl.\nA password kept in a Secret the release creates is checked from the next\nupgrade on: on a first install that Secret does not exist yet.",
+          "properties": {
+            "enabled": {"default":false},
+            "image": {
+              "description": "The ntctl image, from global.imageRegistry when set.",
+              "properties": {
+                "repository": {"default":"europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/ntctl"},
+                "tag": {},
+                "pullPolicy": {"default":"IfNotPresent"}
+              }
+            },
+            "timeout": {"description":"Seconds the Job may run, image pull included.","default":180}
+          }
+        },
+        "platformSecret": {
+          "description": "Shared platform Secret (`platform-secrets`) — one home for every\ncross-service application credential (service-to-service JWT secrets, the\napp auth secret, encryption keys). Replaces the hand-duplicated per-service\ncopies that used to drift apart and cause silent auth failures.",
+          "properties": {
+            "enabled": {"description":"false ⇒ every consumer keeps referencing its legacy per-service Secret.\nAlso implied by preserveExistingSecrets, where the operator owns them.","default":true},
+            "existingSecret": {
+              "description": "Point consumers at a Secret you manage instead. Must carry the logical key\nnames listed in SECRETS.md.",
+              "properties": {
+                "name": {"default":""}
+              }
+            },
+            "values": {"description":"Pin individual credentials, keyed by logical name. Highest precedence.\ne.g. values: { CONTROL_PLANE_JWT_SECRET: \"...\" }\nSupply these via --set or a values file kept out of git; never commit real\ncredentials. For committed config use existingSecret.name above, or\nExternal Secrets. Pin the target of an alias, not the alias itself\n(ENROLMENT_INTROSPECTION_TOKEN, not DATACORE_SERVICE_TOKEN) — the chart\nrejects the latter.","default":{}}
+          }
+        },
+        "controlPlaneTokenSigning": {
+          "description": "Dedicated signing key for control-plane-api tokens (CONTROL_PLANE_TOKEN_SIGNING_KEY),\nseparate from CONTROL_PLANE_JWT_SECRET. When on, control-plane-api also\nverifies tokens signed with it, which must carry iss, aud and exp. The app,\nand the watchdog's usage export, sign their tokens with it. Legacy tokens\nkeep working, because control-plane-api still accepts them.\nTurn it on only when the control-plane-api image verifies these tokens:\nonce the app has the key, it stops signing with CONTROL_PLANE_JWT_SECRET,\nand an older control-plane-api rejects what it signs. Older app and\nwatchdog images ignore the key.\nExternal mode only: in hybrid, control-plane-api runs elsewhere, so a key\ngenerated here would match nothing. Point the watchdog at the hosted key\nwith watchdog.usageExport.controlPlaneTokenSigningKey instead.",
+          "properties": {
+            "enabled": {"default":false},
+            "allowedIssuers": {"description":"Values control-plane-api accepts in `iss` (comma-separated).","default":"app,watchdog"}
+          }
+        },
+        "mcpOAuth": {
+          "description": "MCP OAuth. The control-plane app acts as the authorization server and\nTrustGate as a pre-registered confidential client; the chart gives both sides\nthe same client secret from `platform-secrets`, so the pair cannot drift.\nexternal mode only — hybrid has no control-plane app (it uses the hosted\nplatform), so enabling this in hybrid fails at render time rather than wiring\na login that cannot complete.",
+          "properties": {
+            "enabled": {"description":"Unset ⇒ on in external, off in hybrid. A signing key is always available\nbecause generateSigningKey below creates one when nothing else\nprovides it, so the feature needs no operator action.\ntrue ⇒ required. The render fails when no signing key is available, which\ncan only happen with generateSigningKey: false and no key of yours.\nfalse ⇒ never. With no client id the app answers 503 on the OAuth routes.","default":null,"examples":[true,false]},
+            "generateSigningKey": {"description":"Generate the RS256 signing key in-cluster on first install, via a hook Job\nthat reuses the app image this chart already deploys — no extra image to\nmirror or scan. Skipped as soon as you supply a key of your own.\nSet false to own the key yourself; MCP OAuth then stays off until you do.","default":true},
+            "clientId": {"description":"Client id TrustGate presents. Both sides must agree.","default":"trustgate"},
+            "issuer": {"description":"Full issuer URL, e.g. \"https://app.example.com/api/mcp/oauth\".\nEmpty ⇒ derived from global.domain. Set it explicitly whenever the app is\nnot served from app.<global.domain>, since the client resolves JWKS through\nthis URL and a wrong host fails only at request time.","default":""},
+            "audience": {"description":"Audience TrustGate validates the `aud` claim against. This default matches\nwhat the app mints, which is a compiled-in constant it does NOT read from the\nenvironment — so changing this configures only one side and TrustGate will\nreject every token the app issues. Leave it alone unless the app gains a\nmatching setting (AUT-391).","default":"neuraltrust-mcp"},
+            "scopes": {"description":"Comma-separated scopes TrustGate requires on the token. Client-side only, as\nwith audience above. Empty ⇒ none required.","default":""},
+            "allowedRedirectHosts": {"description":"Comma-separated callback origins, e.g. \"https://*.mcp.example.com\".\nEmpty ⇒ https://*.mcp.<global.domain>. Do not widen this to bare \"https://\":\nan empty allowlist makes the app accept a callback on ANY https origin, so the\nchart refuses to enable MCP OAuth when neither this nor global.domain is set.","default":""}
+          }
+        },
+        "agentgatewayM2m": {
+          "description": "AgentGateway Admin API machine credentials (ENG-1212). Automation exchanges\na long-lived client_id/client_secret for a short-lived admin token at\nPOST /api/gateway/oauth/token on the app. The app signs with an RSA private\nkey; TrustGate verifies with the matching public key. Optional: leaving the\nfeature off keeps console JWTs working and disables the Credentials tab.",
+          "properties": {
+            "enabled": {"description":"Unset ⇒ on in external/saas when a key pair is available (generated by\ndefault). Always off in hybrid.\ntrue ⇒ required. The render fails when no key pair is available, which\nneeds generateKeys: false and no keys of yours.\nfalse ⇒ never. The Credentials tab stays disabled; console JWTs still work.","default":null,"examples":[true,false]},
+            "generateKeys": {"description":"Generate the RSA PKCS#8 private key and matching public key in-cluster on\nfirst install, via a hook Job that reuses the app image. Skipped as soon\nas you supply a pair of your own. Set false to own the keys yourself.","default":true},
+            "issuer": {"description":"iss stamped on tokens and verified by TrustGate. Empty ⇒ the app's public\norigin (https://app.<global.domain>). Set it whenever the app is not served\nfrom that host — the two sides must be identical, character for character.","default":""},
+            "audience": {"description":"aud on both sides. Leave at the default unless you change TrustGate too.","default":"trustgate-admin"},
+            "keyId": {"description":"kid stamped on tokens. Only needed while two keys are live during rotation.","default":""},
+            "maxTokenTtl": {"description":"Ceiling TrustGate accepts on a token's own exp-iat. Tokens above it 401.","default":"15m"},
+            "publicKeys": {"description":"TrustGate's verifying keys: a single-line base64-encoded public PEM, or a\nJSON array of {kid,pem} during rotation. Empty when generateKeys is on —\nthe Job writes the matching public half next to the private key. Required\nthe moment you pin AGENTGATEWAY_M2M_PRIVATE_KEY yourself, because the chart\ncannot derive a public key from a value it does not parse.","default":""}
+          }
+        },
+        "postgresql": {
+          "description": "Shared PostgreSQL (v2 hybrid + external control-plane).\nHybrid: every service (AgentGateway, TrustGuard, DataAgent, data-plane-api)\nconnects to ONE shared database via the `postgresql-secrets` Secret\nrendered from this block.\nExternal: `deploy` still gates the in-cluster Postgres Deployment, and this\nblock (plus control-plane-api overlays) feeds the shared `postgresql-secrets`\nused by control-plane-api/app. Runtime services keep their own per-service\n`*.database` identities. Set `deploy: false` and `host`/credentials (or\nexistingSecret) for a hosted instance. Application migrations own tables;\nthere is no chart-managed schema init.",
+          "properties": {
+            "deploy": {"default":true},
+            "host": {"description":"Empty + deploy=true resolves to the in-cluster \"control-plane-postgresql\" Service","default":""},
+            "port": {"default":5432},
+            "user": {"default":"neuraltrust"},
+            "database": {"default":"neuraltrust"},
+            "password": {"description":"Empty auto-generates and stores it in postgresql-secrets","default":""},
+            "sslMode": {"default":"prefer","examples":["prefer","require","verify-ca","verify-full"]},
+            "connectionLimit": {"description":"Prisma pool size baked into the generated DSN. Multiplies with app\nreplicas against the server's max_connections — lower it when many\nservices share one Postgres, or when replica counts go up.","default":15},
+            "authMode": {"description":"authMode: password | iam (external Postgres only; ignored when deploy=true).\nawsRegion is required for IAM token minting on control-plane api/app, and\nin hybrid reaches the gateways, DataAgents and data-plane-api as AWS_REGION.\nHybrid IAM needs sslMode require/verify-ca/verify-full; DataAgent floor\nv0.8.0, data-plane-api floor v1.60.0.","default":"password","examples":["password","iam"]},
+            "awsRegion": {"default":""},
+            "azureScope": {"description":"Entra ID scope requested for the Postgres token, when the token provider is\nAzure (see global.azureIdentity). Empty uses the public-cloud default,\nhttps://ossrdbms-aad.database.windows.net/.default — override only for\nsovereign clouds (Azure Government, Azure China).","default":""},
+            "existingSecret": {
+              "description": "Naming a Secret here hands it to you wholesale: the chart injects it with\nenvFrom and cannot rename its keys, so use the variable names your services\nread. Leave empty to let the chart write the canonical POSTGRES_* family and\nrename per service (see SECRETS.md).",
+              "properties": {
+                "name": {"default":""}
+              }
+            },
+            "passwordSecret": {
+              "description": "The control-plane role's password, owned by a Secret you created. The\nchart then leaves `POSTGRES_PASSWORD` out of postgresql-secrets and\ninjects yours by reference wherever it is read, so no credential passes\nthrough values or release history. Unlike `existingSecret` above, the\nchart still writes every other key. Available in both external and hybrid.",
+              "properties": {
+                "name": {"description":"Empty ⇒ the chart owns the password (inline or generated)","default":""},
+                "key": {"description":"Empty ⇒ \"POSTGRES_PASSWORD\"","default":""}
+              }
+            },
+            "bootstrapJob": {
+              "description": "Bootstrap Job for the chart's own PostgreSQL. The container image creates\nexactly one role and one database (user/database above), which is all hybrid\nneeds — every hybrid service shares that pair. External mode gives each\nservice its own database and its own migrations, so the Job creates and\ngrants those roles too, taking each password from the Secret the service\nitself reads. Idempotent, and it never runs against a managed instance:\nsetting `host` or authMode=iam stops it rendering at all. Deliberately not\nthe key AUT-334 retired, whose mode=enabled did reach managed instances: an\noverlay still carrying that one is ignored rather than obeyed.",
+              "properties": {
+                "enabled": {"default":true},
+                "resources": {"description":"Empty → 100m/64Mi requests, 500m/128Mi limits","default":{}}
+              }
+            },
+            "managedBootstrap": {
+              "description": "Opt-in bootstrap for a PostgreSQL the chart does not run (deploy: false, or\nhost set). A post-install/post-upgrade Job logs in with an admin login you\nprovide and creates, idempotently, each service's role and database with\nthe password that service reads, plus the extensions the services need.\nOff by default: on a managed instance roles are usually the DBA's. Password\nauth only; IAM and Entra principals come from your cloud tooling.",
+              "properties": {
+                "enabled": {"default":false},
+                "adminSecret": {
+                  "properties": {
+                    "name": {"description":"Required when enabled: a Secret holding the admin login","default":""},
+                    "usernameKey": {"default":"username"},
+                    "passwordKey": {"default":"password"}
+                  }
+                },
+                "adminDatabase": {"description":"Database the admin connects to","default":"postgres"},
+                "extensions": {"default":["pgcrypto"]}
+              }
+            },
+            "image": {
+              "description": "In-cluster PostgreSQL Deployment image/resources/persistence knobs.",
+              "properties": {
+                "repository": {"default":"europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/postgres"},
+                "tag": {},
+                "pullPolicy": {"default":"IfNotPresent"},
+                "imagePullSecrets": {"description":"Empty → global.imagePullSecrets → chart default gcr-secret. [\"none\"] suppresses.","default":[]}
+              }
+            },
+            "resources": {
+              "properties": {
+                "requests": {
+                  "properties": {
+                    "memory": {"default":"2Gi"},
+                    "cpu": {"default":"500m"}
+                  }
+                },
+                "limits": {
+                  "properties": {
+                    "memory": {"default":"4Gi"},
+                    "cpu": {"default":"2000m"}
+                  }
+                }
+              }
+            },
+            "persistence": {
+              "properties": {
+                "enabled": {"default":true},
+                "size": {"default":"10Gi"},
+                "storageClass": {"default":""},
+                "preserveOnDelete": {"default":true}
+              }
+            },
+            "service": {
+              "properties": {
+                "type": {"default":"ClusterIP"},
+                "port": {"default":5432}
+              }
+            },
+            "schemaPreflight": {
+              "description": "Read-only check, before any workload starts, that the console's and TrustGuard's roles can create their schemas in a PostgreSQL you provision.",
+              "properties": {
+                "enabled": {"description":"auto: first install and helm template; true: every install and upgrade; false: never.","examples":["auto",true,false]},
+                "resources": {"description":"Empty: 50m/32Mi requests, 250m/64Mi limits."}
+              }
+            }
+          }
+        },
+        "redis": {
+          "description": "Shared Redis (v2 hybrid).",
+          "properties": {
+            "deploy": {"default":true},
+            "host": {"description":"Empty + deploy=true resolves to the in-cluster \"redis\" Service","default":""},
+            "port": {"default":6379},
+            "password": {"default":""},
+            "username": {"default":""},
+            "tls": {"default":""},
+            "authMode": {"description":"The three keys below apply to a Redis you run (deploy: false).\nauthMode: password | iam. iam with global.gcpIdentity has TrustGate,\nTrustGuard and data-plane-api send a Google access token as the AUTH\npassword (REDIS_LOGIN=gcp): Memorystore for Redis Cluster or Valkey with\nIAM auth. Needs tls \"true\"; the service accounts need\nroles/redis.dbConnectionUser.","default":"password","examples":["password","iam"]},
+            "cluster": {"description":"true for a Redis Cluster (Memorystore for Redis Cluster): a cluster client\nseeded from host:port, the discovery endpoint. Database 0 only.","default":false},
+            "caSecret": {
+              "description": "Secret holding the server's CA bundle (PEM) when no public CA signs its\ncertificate, e.g. Memorystore's per-instance CA:\ngcloud redis clusters get-cluster-certificate-authority <cluster>",
+              "properties": {
+                "name": {"default":""},
+                "key": {"default":"ca.pem"}
+              }
+            },
+            "existingSecret": {
+              "properties": {
+                "name": {"default":""},
+                "keys": {
+                  "properties": {
+                    "host": {"default":"REDIS_HOST"},
+                    "port": {"default":"REDIS_PORT"},
+                    "password": {"default":"REDIS_PASSWORD"},
+                    "username": {"default":"REDIS_USERNAME"},
+                    "tls": {"default":"REDIS_TLS"}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "clickhouse": {
+          "description": "Shared ClickHouse connection (AUT-636). Every consumer -- DataCore,\nAlertEngine api+worker, the ClickStack collector, data-plane-api and watchdog\n-- resolves through here, so a managed / external ClickHouse is named once.",
+          "properties": {
+            "host": {"default":""},
+            "httpPort": {"description":"HTTP interface (data-plane-api, ClickStack collector).","default":""},
+            "nativePort": {"description":"Native protocol (DataCore, AlertEngine, watchdog). A managed endpoint that\nonly speaks HTTPS still needs this set, usually to the same TLS port.","default":""},
+            "user": {"default":""},
+            "tls": {"description":"true when the endpoint requires TLS (true / false, or the strings \"true\" /\n\"false\"). Renders as CLICKHOUSE_TLS for DataCore and CLICKHOUSE_SECURE for\nAlertEngine -- one key, both names -- and as https:// for the collector.","default":""},
+            "existingSecret": {
+              "description": "Secret holding the ClickHouse password. Defaults to the in-cluster\n`clickhouse` subchart's Secret.",
+              "properties": {
+                "name": {"default":""},
+                "key": {"default":""}
+              }
+            }
+          }
+        },
+        "security": {
+          "properties": {
+            "allowInsecureImages": {"description":"Bitnami charts require this","default":true}
+          }
+        },
+        "storageClass": {"description":"StorageClass of every volume the chart creates, unless the component sets its\nown. Existing ClickHouse, PostgreSQL and watchdog volumes keep their class.","default":""},
+        "inheritStorageClass": {"description":"false: ClickHouse, PostgreSQL and the watchdog ignore the key above. Needed\nwhen Argo CD manages an install that set it before they read it\n(docs/encryption-at-rest.md, \"Change an existing install\").","default":true},
+        "nodeSelector": {"default":{}},
+        "tolerations": {"default":[]},
+        "affinity": {"description":"Merged underneath any per-component affinity","default":{}},
+        "hostAliases": {"description":"Extra /etc/hosts entries (list of {ip, hostnames}) for pods that support it.\nToday that is the Firewall gateway only. See docs/firewall-decision.md.","default":[]},
+        "podLabels": {"description":"Labels and annotations added to every pod the chart renders (Deployments,\nStatefulSets, Jobs, CronJobs), never to a selector. A component's own\npodLabels / podAnnotations override these key by key; `jobs` applies on top\nto Job pods only. See docs/pod-metadata.md.","default":{}},
+        "podAnnotations": {"default":{}},
+        "jobs": {
+          "properties": {
+            "podLabels": {"default":{}},
+            "podAnnotations": {"default":{}}
+          }
+        },
+        "highAvailability": {
+          "description": "Availability posture for every workload. Per-component\npodDisruptionBudget / topologySpreadConstraints / affinity keys override it.",
+          "properties": {
+            "topologySpread": {
+              "description": "Spread replicas over zones, then nodes. ScheduleAnyway is a preference,\nnot a requirement, so it never blocks scheduling on a single-zone or\nsingle-node cluster.",
+              "properties": {
+                "enabled": {"default":true},
+                "maxSkew": {"default":1},
+                "whenUnsatisfiable": {"default":"ScheduleAnyway"},
+                "topologyKeys": {"default":["topology.kubernetes.io/zone","kubernetes.io/hostname"]}
+              }
+            },
+            "podDisruptionBudget": {
+              "description": "Protect every component from voluntary disruption in one switch. A budget\nonly renders where replicas > 1, so single-replica installs are untouched\nand node drains keep working.",
+              "properties": {
+                "enabled": {"default":false},
+                "maxUnavailable": {"default":1}
+              }
+            }
+          }
+        },
+        "proxy": {
+          "description": "Corporate egress proxy for every workload that calls out (SSO, LLM\nproviders, NeuralTrust SaaS). noProxy is added to the chart's own\nin-cluster hosts, never replaces them; Node workloads are switched to the\nproxy automatically. For a TLS-inspecting proxy, also set customCaCert.",
+          "properties": {
+            "enabled": {"default":false},
+            "httpProxy": {"description":"e.g. http://proxy.corp.example:8080","default":""},
+            "httpsProxy": {"default":""},
+            "noProxy": {"default":"localhost,127.0.0.1,::1,.cluster.local,.svc"}
+          }
+        },
+        "customCaCert": {
+          "properties": {
+            "enabled": {"default":false},
+            "secretName": {"default":""},
+            "key": {"default":"ca.crt"},
+            "mountPath": {"default":"/etc/ssl/certs/custom-ca.crt"}
+          }
+        },
+        "irsa": {
+          "properties": {
+            "roleArn": {"default":""},
+            "applyGlobally": {"default":false}
+          }
+        },
+        "azureIdentity": {
+          "description": "Azure Entra ID identity for token-authenticated Postgres (hybrid). This block\nis what selects Entra as the token provider: with `method` empty nothing\nrenders and `global.postgresql.authMode: iam` keeps resolving to AWS exactly\nas before, so an install that never sets it is unchanged.",
+          "properties": {
+            "method": {"description":"\"\" | workload-identity | managed-identity | service-principal","default":"","examples":["workload-identity","managed-identity","service-principal"]},
+            "clientId": {"default":""},
+            "tenantId": {"default":""},
+            "applyGlobally": {"description":"true ⇒ annotate every chart ServiceAccount","default":false},
+            "clientSecret": {
+              "description": "service-principal only; never inline the secret",
+              "properties": {
+                "name": {"default":""},
+                "key": {"default":"AZURE_CLIENT_SECRET"}
+              }
+            }
+          }
+        },
+        "gcpIdentity": {
+          "description": "GCP IAM identity for token-authenticated Postgres (Cloud SQL, AlloyDB), in\nevery deployment mode. Like azureIdentity, setting `method` is what selects\nGCP as the token provider under global.postgresql.authMode: iam; empty\nchanges nothing.",
+          "properties": {
+            "method": {"description":"\"\" | workload-identity","default":"","examples":["workload-identity"]},
+            "serviceAccount": {"description":"Google service account email, for applyGlobally","default":""},
+            "applyGlobally": {"description":"true ⇒ annotate every chart ServiceAccount","default":false}
+          }
+        },
+        "psc": {
+          "properties": {
+            "negNames": {"default":{}}
+          }
+        },
+        "ingress": {
+          "properties": {
+            "provider": {"description":"\"\" (from global.platform) | aws | gcp | azure | openshift | none | gateway-api","default":"","examples":["aws","gcp","azure","openshift","none","gateway-api"]},
+            "className": {"default":""},
+            "annotations": {"default":{}},
+            "gatewayApi": {
+              "description": "provider: gateway-api renders an HTTPRoute (gateway.networking.k8s.io/v1)\nfor every host an Ingress would get, attached to an existing Gateway, and\nno Ingress. The Gateway, its listeners and TLS are the cluster's: its\nallowedRoutes must admit this namespace.",
+              "properties": {
+                "parentRefs": {"description":"e.g. [{name: internal, namespace: gateway-system, sectionName: https}]","default":[]},
+                "timeouts": {"description":"HTTPRoute rule timeouts, e.g. {request: 300s}; empty = implementation default","default":{}}
+              }
+            },
+            "tls": {
+              "properties": {
+                "autoGenerate": {"default":true},
+                "secretName": {"default":"neuraltrust-ingress-tls"},
+                "commonName": {"default":"neuraltrust.local"},
+                "durationDays": {"default":3650}
+              }
+            },
+            "aws": {
+              "properties": {
+                "scheme": {"default":"internet-facing"},
+                "targetType": {"default":"ip"},
+                "groupName": {"default":"neuraltrust"},
+                "certificateArn": {"default":""},
+                "sslRedirect": {"default":"443"},
+                "wafAclArn": {"default":""},
+                "additionalAnnotations": {"default":{}}
+              }
+            },
+            "gcp": {
+              "properties": {
+                "staticIpName": {"default":""},
+                "managedCertificates": {"default":""},
+                "backendConfig": {"default":""},
+                "sslRedirect": {"default":false},
+                "neg": {
+                  "properties": {
+                    "enabled": {"default":true}
+                  }
+                },
+                "additionalAnnotations": {"default":{}}
+              }
+            },
+            "azure": {
+              "properties": {
+                "appGatewayName": {"default":""},
+                "sslCertificate": {"default":""},
+                "sslRedirect": {"default":false},
+                "wafPolicyId": {"default":""},
+                "requestTimeout": {"default":""},
+                "additionalAnnotations": {"default":{}}
+              }
+            }
+          }
+        },
+        "monitoring": {
+          "properties": {
+            "enabled": {"default":false},
+            "additionalLabels": {"default":{}},
+            "interval": {"default":"30s"},
+            "alertLabels": {
+              "properties": {
+                "team": {"default":"platform"}
+              }
+            }
+          }
+        },
+        "observability": {
+          "properties": {
+            "enabled": {"default":false},
+            "tenantId": {"default":""},
+            "clusterName": {"default":""},
+            "sendLogs": {"description":"The in-cluster collector (enabled: true) keeps everything in your cluster;\nit has no exporter to NeuralTrust.","default":false},
+            "sendTraces": {"default":true},
+            "operationalTelemetry": {"description":"Operational telemetry: AgentGateway's and TrustGuard's own traces and\nmetrics (request rate, errors, latency; no prompt or response payloads).\nOff unless you opt in. Hybrid sends NeuralTrust only a fixed allowlist of\nhealth metrics through the egress collector, which lets support see your\ngateway's health; the traces stay in the cluster. External keeps all of\nit in your own clickstack-collector. Recommended while a support case is\nopen; toggle any time with `helm upgrade --reuse-values --set\nglobal.observability.operationalTelemetry=true|false` (pods roll).","default":false},
+            "supportTelemetry": {
+              "description": "Support telemetry: a fixed allowlist of health metrics (request rate,\nerrors, latency and uptime of TrustGate and TrustGuard; no payloads, no\ntenant or user identifiers) sent to NeuralTrust so support can see your\ninstall's health. Off unless you opt in.\nexternal / saas: the watchdog sends them, so watchdog.enabled must be\ntrue. It authenticates with an enrolment token NeuralTrust issues for\nyour organization and reaches the hosts of `region` only (outbound TCP\n443): databridge.neuraltrust.ai and telemetry.neuraltrust.ai, or their\n.us. hosts. TrustGate's own metrics are turned on in-cluster so the\nwatchdog can read them.\nhybrid: same as operationalTelemetry: true (the egress collector sends\nthe allowlist with the DataAgent enrolment); region and enrolment are\nnot used.\ndedicated: no effect.",
+              "properties": {
+                "enabled": {"default":false},
+                "region": {"description":"eu or us: where the metrics go. Required when enabled in external/saas.","default":"","examples":["eu","us"]},
+                "enrolment": {
+                  "properties": {
+                    "existingSecret": {"description":"Preferred: a Secret you create in the release namespace holding the\nenrolment token under secretKey. Or set token to have the chart\ncreate the Secret (neuraltrust-watchdog-support-telemetry).","default":""},
+                    "secretKey": {"default":"ENROLMENT_TOKEN"},
+                    "token": {"default":""}
+                  }
+                }
+              }
+            },
+            "collector": {
+              "properties": {
+                "fullnameOverride": {"default":"otel-collector"},
+                "endpoint": {"description":"Explicit OTLP destination for control-plane-app, control-plane-api,\ndata-plane-api and firewall. Always wins when set. Empty means \"derive\"\n(see autoDiscover), not \"off\" — empty is what the chart has always\nshipped, so it cannot also carry an opt-out meaning.","default":""},
+                "autoDiscover": {"description":"With no explicit endpoint, external/saas installs route those four\nservices at the in-release clickstack-collector and mount its bearer\ntoken. The console's audit trail travels this path, so leaving it on is\nwhat makes Telemetry -> Logs populate. Set false to leave them\nuninstrumented. Hybrid is unaffected.","default":true},
+                "listenHost": {"description":"Bind host for health / OTLP / prometheus exporters. Default \"::\"\ndual-stacks on Linux; set \"0.0.0.0\" only if bindv6only=1 breaks IPv4.","default":"::"},
+                "image": {
+                  "properties": {
+                    "repository": {"default":"europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/opentelemetry-collector-contrib"},
+                    "tag": {},
+                    "pullPolicy": {"default":"IfNotPresent"}
+                  }
+                },
+                "imagePullSecret": {"default":"gcr-secret"},
+                "replicas": {"default":1},
+                "autoscaling": {
+                  "properties": {
+                    "enabled": {"default":false},
+                    "minReplicas": {"default":1},
+                    "maxReplicas": {"default":3},
+                    "targetCPUUtilizationPercentage": {"default":80},
+                    "targetMemoryUtilizationPercentage": {"default":90}
+                  }
+                },
+                "podDisruptionBudget": {
+                  "properties": {
+                    "maxUnavailable": {"default":1}
+                  }
+                },
+                "service": {
+                  "properties": {
+                    "type": {"default":"ClusterIP"}
+                  }
+                },
+                "resources": {
+                  "properties": {
+                    "requests": {
+                      "properties": {
+                        "cpu": {"default":"100m"},
+                        "memory": {"default":"256Mi"}
+                      }
+                    },
+                    "limits": {
+                      "properties": {
+                        "cpu": {"default":"1"},
+                        "memory": {"default":"1Gi"}
+                      }
+                    }
+                  }
+                },
+                "bufferPVC": {
+                  "properties": {
+                    "enabled": {"default":true},
+                    "size": {"default":"2Gi"},
+                    "storageClass": {"default":""}
+                  }
+                },
+                "podSecurityContext": {
+                  "properties": {
+                    "runAsNonRoot": {"default":true},
+                    "runAsUser": {"default":10001},
+                    "runAsGroup": {"default":10001},
+                    "fsGroup": {"default":10001},
+                    "seccompProfile": {
+                      "properties": {
+                        "type": {"default":"RuntimeDefault"}
+                      }
+                    }
+                  }
+                },
+                "securityContext": {
+                  "properties": {
+                    "allowPrivilegeEscalation": {"default":false},
+                    "readOnlyRootFilesystem": {"default":true},
+                    "capabilities": {
+                      "properties": {
+                        "drop": {"default":["ALL"]}
+                      }
+                    }
+                  }
+                },
+                "podAnnotations": {"default":{}},
+                "podLabels": {"default":{}},
+                "nodeSelector": {"default":{}},
+                "tolerations": {"default":[]},
+                "affinity": {"default":{}},
+                "debug": {"default":false},
+                "extraReceivers": {"default":{}},
+                "extraProcessors": {"default":{}},
+                "extraExporters": {"default":{}},
+                "extraServicePipelines": {"default":{}},
+                "serviceAccount": {
+                  "properties": {
+                    "create": {"default":true},
+                    "name": {"default":""},
+                    "annotations": {"default":{}}
+                  }
+                },
+                "rbac": {
+                  "properties": {
+                    "create": {"default":true},
+                    "clusterScoped": {"default":true}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
