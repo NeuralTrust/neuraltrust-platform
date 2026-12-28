@@ -5672,7 +5672,7 @@ Usage:
 {{- define "neuraltrust-platform.clickhouse.waitInit" -}}
 {{- $host := .host | toString -}}
 {{- $port := .port | toString -}}
-{{- $chWaitTag := "26.11.22" -}}
+{{- $chWaitTag := "26.11.33" -}}
 {{- if and $host $port -}}
 - name: wait-for-clickhouse
   image: {{ include "neuraltrust-platform.image" (dict "repository" "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/clickhouse-server" "tag" $chWaitTag "global" .global) | quote }}

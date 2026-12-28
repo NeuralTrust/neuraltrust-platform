@@ -890,7 +890,7 @@ clickhouse:
     repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/clickhouse-server
     # Keep below 26.12: from that version the image has no shell, and the
     # containers that wait for, migrate and back up ClickHouse run shell scripts.
-    tag: "26.11.22"
+    tag: "26.11.33"
     pullPolicy: IfNotPresent
   global:
     imagePullSecrets: []
@@ -1023,7 +1023,7 @@ control-plane-api:
         replicas: 2
         image:
           repository: "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/control-plane-api"
-          tag: "v1.35.0"
+          tag: "v1.35.1"
           pullPolicy: IfNotPresent
         config:
           controlPlaneApiUrl: ""
@@ -1083,7 +1083,7 @@ control-plane-app:
         replicas: 2
         image:
           repository: "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/app"
-          tag: "v4.13.0"
+          tag: "v4.23.0"
           pullPolicy: IfNotPresent
         config:
           nodeEnv: production
@@ -1160,7 +1160,7 @@ control-plane-app:
 # stays agentgateway for now; K8s names stay agentgateway-*.
 agentgateway:
   image:
-    tag: "v1.11.0"
+    tag: "v1.12.1"
   # Empty host/port/sslMode/username/tls inherit from global.postgresql /
   # global.redis, then fall back to the in-cluster Services. Set them here only
   # to point this one service somewhere else.
@@ -1222,7 +1222,7 @@ dataagent:
 # `global.postgresql` block.
 datacore:
   image:
-    tag: "v0.53.0"
+    tag: "v0.54.0"
   database:
     # Empty inherits global.postgresql, then control-plane-postgresql:5432.
     # name/user stay per-service: external gives each service its own role+DB.
@@ -1420,7 +1420,7 @@ data-plane-api:
               resources: {}
         image:
           repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/data-plane-api
-          tag: v2.1.0
+          tag: v2.1.1
           pullPolicy: IfNotPresent
         accessMode: ReadWriteOnce
         storage: 10Gi
