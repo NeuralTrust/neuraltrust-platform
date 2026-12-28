@@ -153,8 +153,9 @@ def cell(text)
     line + (line.length + following[/\A\S*/].length < 55 ? "\n" : ' ')
   end.join
   text.split(/(`[^`]*`)/).map do |part|
-    part = part.gsub(/[<*]/) { |c| c == '<' ? '&lt;' : "\\#{c}" } unless part.start_with?('`')
-    part.gsub('|', '\\|').gsub("\n", '<br>')
+    # A code span shows backslashes and markup as they are; only a pipe ends the cell.
+    special = part.start_with?('`') ? /\|/ : /[\\|<*]/
+    part.gsub(special) { |c| c == '<' ? '&lt;' : "\\#{c}" }.gsub("\n", '<br>')
   end.join
 end
 
