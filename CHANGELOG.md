@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.16.0] — 2026-12-28
+
 ### Added
 
 - **`values.schema.json`** describes every key under `global`: what it does, its
