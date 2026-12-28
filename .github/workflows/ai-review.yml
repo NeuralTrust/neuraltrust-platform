@@ -25,11 +25,13 @@ jobs:
   ai-review:
     # Pinned to a release tag, which a ruleset keeps from moving: the shared
     # workflow receives the API key and the App private key.
-    uses: NeuralTrust/workflows-oss/.github/workflows/ai-review.yml@v1.1.0
+    uses: NeuralTrust/workflows-oss/.github/workflows/ai-review.yml@v1.3.0
     with:
-      plugin_ref: review-v0.1.6
+      plugin_ref: review-v0.2.0
       mode: enforce
-      quality_enabled: false
+      # The quality review comments on the PR and never blocks it.
+      quality_mode: warn
+      quality_enabled: true
     secrets:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       AGENTS_HUB_APP_ID: ${{ secrets.AGENTS_HUB_APP_ID }}
