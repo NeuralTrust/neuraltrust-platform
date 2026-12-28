@@ -239,7 +239,7 @@
               }
             },
             "bootstrapJob": {
-              "description": "Bootstrap Job for the chart's own PostgreSQL. The container image creates\nexactly one role and one database (user/database above), which is all hybrid\nneeds — every hybrid service shares that pair. External mode gives each\nservice its own database and its own migrations, so the Job creates and\ngrants those roles too, taking each password from the Secret the service\nitself reads. Idempotent, and it never runs against a managed instance:\nsetting `host` or authMode=iam stops it rendering at all. Deliberately not\nthe key AUT-334 retired, whose mode=enabled did reach managed instances: an\noverlay still carrying that one is ignored rather than obeyed.",
+              "description": "Bootstrap Job for the chart's own PostgreSQL. The container image creates\nexactly one role and one database (user/database above), which is all hybrid\nneeds — every hybrid service shares that pair. External mode gives each\nservice its own database and its own migrations, so the Job creates and\ngrants those roles too, taking each password from the Secret the service\nitself reads. Idempotent, and it never runs against a managed instance:\nsetting `host` or authMode=iam stops it rendering at all. This is not\nthe retired initJob key, whose mode=enabled did reach managed instances: an\noverlay still carrying that one is ignored rather than obeyed.",
               "properties": {
                 "enabled": {"default":true},
                 "resources": {"description":"Empty → 100m/64Mi requests, 500m/128Mi limits","default":{}}
