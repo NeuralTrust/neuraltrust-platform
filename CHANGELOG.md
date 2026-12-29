@@ -4,6 +4,20 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Added
+
+- The in-cluster Firewall can run the NeuralTrust decision model on a dedicated
+  GPU. Enable `firewall.firewall.workers.decision-model.enabled` and set
+  `firewall.firewall.gateway.decision` to `{enabled: true, provider: neuraltrust}`.
+  The worker is off by default. See [Firewall decision models](docs/firewall-decision.md).
+
+### Changed
+
+- **Firewall v3.0.0** accepts only decision models for the decision API and
+  detector double checks. Before upgrading, replace `azure_foundry`, `vertex`,
+  `gemini`, `openai_chat` or `anthropic` with a supported provider. The default
+  decision call timeout increases from 5 to 8 seconds.
+
 ## [v4.16.0] — 2026-12-28
 
 ### Added

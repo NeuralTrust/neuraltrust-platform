@@ -429,7 +429,7 @@ In this repo:
 - [Hybrid network allowlist](./docs/hybrid-network.md)
 - [Pod labels and annotations](./docs/pod-metadata.md) — NetworkPolicy group labels, running in an Istio mesh
 - [Observability and self-healing](./docs/observability.md)
-- [Firewall decision models and LLM double checks](./docs/firewall-decision.md)
+- [Self-hosted and hosted Firewall decision models](./docs/firewall-decision.md)
 
 Public documentation at [docs.neuraltrust.ai](https://docs.neuraltrust.ai/neuraltrust/deployment/overview):
 

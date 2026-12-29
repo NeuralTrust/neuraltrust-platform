@@ -1533,25 +1533,20 @@ firewall:
   securityHardening: true
   firewall:
     gateway:
-      # Hosted decision model or general LLM; gateway only. See docs/firewall-decision.md.
-      # Requires global.firewall.deploy=true and the TrustGuard product enabled.
+      # Gateway only. See docs/firewall-decision.md. Requires an in-cluster Firewall.
       decision:
         enabled: false
-        doubleCheck: false # Re-check texts flagged by jailbreak, toxicity, IPI, topic guard.
-        # System One: typesafe | liquid | cloudflare | openai | microsoft | google
-        # General LLM: azure_foundry | vertex | gemini | openai_chat | anthropic
+        doubleCheck: false # Also review detector results with the decision model.
+        # neuraltrust (enable workers.decision-model) | typesafe | liquid | cloudflare | openai | microsoft | google
         provider: typesafe
-        model: "" # Provider default for System One; required deployment/model for LLMs.
-        url: "" # Provider default; required resource endpoint for azure_foundry.
-        auth: api_key # api_key | entra (microsoft and azure_foundry only)
+        model: "" # Provider default, nt-decision-1 for neuraltrust.
+        url: "" # Full endpoint override for hosted providers only.
+        auth: api_key # Hosted providers only. Microsoft also supports entra.
         apiKeyExistingSecret:
-          name: "" # Secret in the release namespace; required for API-key auth except vertex.
+          name: "" # Required for hosted API-key auth. Leave empty for neuraltrust or Entra ID.
           key: DECISION_SERVICE_API_KEY
-        cloudflareAccountId: "" # cloudflare requires this unless url is set.
-        entraScope: "https://cognitiveservices.azure.com/.default" # azure_foundry only
-        project: "" # Required for vertex, which uses the pod's Google credentials.
-        location: global
-        timeoutSeconds: 5 # Increase for general LLMs.
+        cloudflareAccountId: "" # Required for cloudflare unless url is supplied.
+        timeoutSeconds: 8
         maxRetries: 1
         retryBackoffSeconds: 0.25
         healthCacheSeconds: 30
@@ -1560,7 +1555,7 @@ firewall:
       replicas: 2
       image:
         repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu
-        tag: "v2.63.4"
+        tag: "v3.0.0"
         pullPolicy: IfNotPresent
       resources:
         requests:
@@ -1590,7 +1585,7 @@ firewall:
       image:
         repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu
         # Keep in lockstep with gateway.image.tag.
-        tag: "v2.63.4"
+        tag: "v3.0.0"
         pullPolicy: IfNotPresent
       replicas: 1
       resources:
@@ -1615,6 +1610,13 @@ firewall:
       podDisruptionBudget:
         maxUnavailable: 1
     workers:
+      # Optional dedicated GPU. Deploy before or alongside gateway.decision.provider=neuraltrust.
+      decision-model:
+        enabled: false
+        module: src.workers.decision_model.app:app
+        image:
+          repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-decision-model
+          # Inherits workerDefaults.image.tag and pullPolicy unless overridden here.
       toxicity:
         enabled: true
         module: src.workers.toxicity.app:app

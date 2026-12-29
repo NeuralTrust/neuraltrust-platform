@@ -1,32 +1,21 @@
-# Firewall decision models and double checks
+# Firewall decision models
 
-The in-cluster Firewall gateway can call a hosted decision model or a general
-LLM. Configure it under `firewall.firewall.gateway.decision` in umbrella values.
-The first `firewall` selects the subchart. Settings and credentials go only to
-the gateway, not to the local model workers.
+Firewall v3.0.0 supports the NeuralTrust decision model in your cluster and
+six hosted decision providers. Both options require the TrustGuard product
+and `global.firewall.deploy: true`. They affect only the Firewall installed
+by this release. The worker and gateway decision settings are off by default.
 
-Keep the gateway and worker image versions aligned when overriding them. The
-`google` decision provider needs Firewall v2.52.0 or later; the image the chart
-pins includes it.
+**Upgrading from v2** — Replace `azure_foundry`, `vertex`, `gemini`,
+`openai_chat` or `anthropic` before upgrading. The gateway no longer accepts
+general LLM providers, even for direct decision requests. Remove `project`,
+`location` and `entraScope` and any corresponding environment overrides.
+Review the model, endpoint and credentials for the new provider. Keep all
+Firewall images on the same release.
 
-This requires `global.firewall.deploy: true` and the TrustGuard product enabled.
-These values cannot configure the NeuralTrust-hosted Firewall or a Firewall
-running outside this release. The default is disabled, with no
-`DECISION_SERVICE_*` variables added by this configuration.
+## Run the NeuralTrust model in your cluster
 
-## Enable a decision model
-
-Create a Secret in the release namespace containing the provider's API key.
-For example, read a local credential file without putting the key in values:
-
-```bash
-kubectl create secret generic firewall-decision -n neuraltrust \
-  --from-file=DECISION_SERVICE_API_KEY=/path/to/provider-api-key
-```
-
-Save the following as `firewall-decision-values.yaml` and include it alongside
-your existing install values with `helm upgrade --install ... -f
-firewall-decision-values.yaml`:
+Layer [values-firewall-decision.yaml.example](../values-firewall-decision.yaml.example)
+over your install values. It enables the following settings.
 
 ```yaml
 global:
@@ -36,70 +25,71 @@ global:
     deploy: true
 firewall:
   firewall:
+    workers:
+      decision-model:
+        enabled: true
     gateway:
       decision:
         enabled: true
-        provider: liquid
-        model: d1
+        provider: neuraltrust
         doubleCheck: true
-        apiKeyExistingSecret:
-          name: firewall-decision
-          key: DECISION_SERVICE_API_KEY
 ```
 
-`enabled: true` configures `/v1/decision`, `/v1/decision/checks`, and
-`/v1/decision/health`. `doubleCheck: true` also sends texts flagged by
-`/v1/jailbreak`, `/v1/toxicity`, and `/v1/indirect-prompt-injections` for a second
-opinion. `/v1/topic-guard` re-checks only blocked topics. Texts the local models
-allow are never sent. The hosted verdict replaces the local score and decision,
-and can clear a flag. Results include `double_check` metadata with the original
-score and the backend model.
+The chart creates the `decision-model-worker` Deployment and ClusterIP Service.
+The gateway uses `nt-decision-1` and reads `DECISION_MODEL_WORKER_URL` from
+`firewall-config` (`http://decision-model-worker:80`). It signs short-lived
+tokens with the existing Firewall `JWT_SECRET`. Leave `url` and
+`apiKeyExistingSecret.name` empty and remove any worker URL override.
 
-If the provider refuses the text, the local flag stays in place. A provider
-timeout or other failed call fails the detector request with the decision
-error, rather than returning an unchecked result. This adds latency and sends
-flagged text to the selected provider. Allow gateway egress to that provider's
-endpoint. The local workers still need to run.
+- Reserve one **exclusive NVIDIA L4** per replica or an equivalent GPU with
+  FP8 support (compute capability 8.9 or newer) on a Linux amd64 node.
+  The NVIDIA device plugin must advertise `nvidia.com/gpu`. If you also use
+  shared GPUs, set `firewall.firewall.workers.decision-model.nodeSelector`
+  and any required `tolerations` to target the exclusive pool. The other
+  workers can stay on CPU.
+- The default replica requests 1 CPU and 4 GiB of RAM, with limits of 3 CPUs
+  and 8 GiB. The dedicated `firewall-decision-model` image includes the
+  Nemotron 3.5 Decision 8B weights. It follows `workerDefaults.image.tag`
+  and `global.imageRegistry`. Mirror this image too if you use a private registry.
+- To stage a rollout, enable just the worker first. Wait for
+  `kubectl rollout status deployment/decision-model-worker -n neuraltrust`
+  before selecting `provider: neuraltrust` and enabling gateway decisions.
+  The default `Recreate` strategy releases the GPU before replacement, so
+  the worker is unavailable during upgrades. Switch providers or disable
+  decisions before removing the worker.
+- Configure resources, scheduling and runtime overrides under
+  `firewall.firewall.workers.decision-model`. Its `extraEnv` entries override
+  individual `defaultEnv` settings without changing other workers.
+  See [worker defaults](../charts/firewall/values.yaml).
 
-Set `doubleCheck: false` to use the decision routes without changing detector
-behavior. Helm rejects double checks with `enabled: false` and incomplete
-provider credentials or required settings.
+## Choose when to call the model
 
-### Before enabling double check
+`gateway.decision.enabled: true` configures `POST /v1/decision` and
+`GET /v1/decision/health`. Leave `doubleCheck: false` for direct requests only.
+Set it to `true` for a second opinion on detector results.
 
-- Flagged text leaves the cluster for the provider you select. Text the local
-  models allow is never sent.
-- The provider's verdict replaces the local one, so it can clear a local flag.
-  A refusal keeps the flag.
-- A provider timeout or error fails the detector request for that flagged text,
-  within `doubleCheckTimeoutSeconds`. Keep that budget below the caller's own
-  timeout; TrustGuard waits 30 seconds for the Firewall.
-- Known open issues: ENG-3272 (how a failed double check surfaces to callers)
-  and ENG-2833 (no log or metric when a remote verdict overrides a local block).
+**With a hosted provider, reviewed content leaves the cluster.** Toxicity
+and topic guard send only flagged results. Jailbreak, indirect prompt
+injection and multi-turn guard can also send unflagged inputs near their
+decision thresholds. Jailbreak can additionally escalate obfuscated text.
+The decision model can clear flags or flag previously allowed inputs.
+Reviewed results include `double_check` metadata.
 
-## Choose a provider
+A failed call or timeout fails the detector request. Keep
+`doubleCheckTimeoutSeconds` below the caller's timeout (30 seconds for
+TrustGuard). The budget covers all reviewed texts and retries in the request.
 
-These names match the Firewall application's `DECISION_SERVICE_PROVIDER`
-contract. System One providers supply probabilities. General LLMs return
-verdicts that the gateway maps to fixed probabilities, so changing a threshold
-between 0.01 and 0.99 does not tune an LLM's verdict.
+## Use a hosted decision model
 
-| Provider | Backend | Configuration |
-| --- | --- | --- |
-| `typesafe` | System One | API key; default model `jev-latest` |
-| `liquid` | System One | API key; model `d1`, default, or `d1-ultra` |
-| `cloudflare` | System One | API key; `cloudflareAccountId` unless `url` is set; model `clef`, default, or `clef-flash` |
-| `openai` | System One Decisions | API key; default model `gpt-6-luna` |
-| `microsoft` | System One | API key or `auth: entra`; default model `Decision-1`; set `url` for your resource's full System One endpoint |
-| `google` | Gemini Decision | API key; model `gemini-decision-2`, default, or `gemini-decision-1` |
-| `azure_foundry` | General LLM | `model` deployment and `url` resource endpoint; API key or `auth: entra` |
-| `vertex` | General LLM | `model` and `project`; Google application default credentials, no API key; optional `location` |
-| `gemini` | General LLM | API key and `model` |
-| `openai_chat` | General LLM | API key and `model`; optional `url` base including `/v1` |
-| `anthropic` | General LLM | API key and `model`; optional `url` base without `/v1` |
+Leave the GPU worker disabled. Allow gateway egress to the provider and create
+an API-key Secret in the release namespace. This example reads the key from a file.
 
-For a general LLM with an API key, keep the Secret reference above and replace
-the provider settings, for example:
+```bash
+kubectl create secret generic firewall-decision -n neuraltrust \
+  --from-file=DECISION_SERVICE_API_KEY=/path/to/provider-api-key
+```
+
+This example selects Liquid D1 in your in-cluster Firewall values.
 
 ```yaml
 firewall:
@@ -107,28 +97,29 @@ firewall:
     gateway:
       decision:
         enabled: true
-        doubleCheck: true
-        provider: azure_foundry
-        url: https://your-resource.openai.azure.com
-        model: your-deployment-name
-        timeoutSeconds: 30
+        provider: liquid
+        model: d1
         apiKeyExistingSecret:
           name: firewall-decision
 ```
 
-An LLM can need a longer timeout than the default 5 seconds. For `azure_foundry`,
-the gateway appends `/openai/v1/chat/completions` to the resource endpoint. For
-`gemini` and `vertex`, `url` overrides the full `generateContent` endpoint.
-For System One providers, it overrides the full decision endpoint.
+| Provider | Default model | Other options |
+| --- | --- | --- |
+| `typesafe` | `jev-latest` | API key |
+| `liquid` | `d1` | Also accepts `d1-ultra` |
+| `cloudflare` | `clef` | Also accepts `clef-flash`. Set `cloudflareAccountId` unless you supply `url`. |
+| `openai` | `gpt-6-luna` | OpenAI Decisions API |
+| `microsoft` | `Decision-1` | Set `model` to your deployment name and `url` to your full System One endpoint. Supports Entra ID. |
+| `google` | `gemini-decision-2` | Also accepts `gemini-decision-1` |
 
-## Authenticate with a cloud identity
+### Microsoft Entra ID
 
-For Microsoft or Azure AI Foundry, set `auth: entra` and omit
-`apiKeyExistingSecret.name`. The gateway reuses `global.azureIdentity` for a
-managed identity or a service principal, including its existing client-secret
-reference. With AKS workload identity, it receives the pod label that triggers
-the identity webhook. Annotate the Firewall ServiceAccount, or set
-`global.azureIdentity.applyGlobally: true` to use the global client ID.
+Set `auth: entra` and omit the API-key Secret. The gateway uses
+`DefaultAzureCredential` with scope `https://ai.azure.com/.default`.
+It can reuse `global.azureIdentity` for a managed identity or a service
+principal. For AKS workload identity, configure the federated credential for
+the release namespace and Firewall ServiceAccount and grant the identity
+the Foundry User role.
 
 ```yaml
 global:
@@ -141,56 +132,23 @@ firewall:
     gateway:
       decision:
         enabled: true
-        doubleCheck: true
-        provider: azure_foundry
+        provider: microsoft
         auth: entra
-        url: https://your-resource.openai.azure.com
-        model: your-deployment-name
-        timeoutSeconds: 30
+        url: https://your-resource.services.ai.azure.com/providers/microsoft/v1/systemone
+        model: Decision-1
 ```
 
-Configure the identity's federated credential for the release namespace and
-Firewall ServiceAccount. The Microsoft System One backend uses the
-`https://ai.azure.com/.default` scope and needs the Foundry User role. Azure AI
-Foundry LLMs use `entraScope`, default
-`https://cognitiveservices.azure.com/.default`, and need the Cognitive Services
-OpenAI User role. The gateway uses `DefaultAzureCredential`, so a separately
-configured pod identity also works without `global.azureIdentity`.
-
-Vertex AI uses the pod's Google credentials. Omit the API-key Secret and set
-`project` and `model`:
-
-```yaml
-global:
-  gcpIdentity:
-    method: workload-identity
-    serviceAccount: firewall@your-project.iam.gserviceaccount.com
-    applyGlobally: true
-firewall:
-  firewall:
-    gateway:
-      decision:
-        enabled: true
-        doubleCheck: true
-        provider: vertex
-        project: your-project
-        location: global
-        model: your-gemini-model
-        timeoutSeconds: 30
-```
-
-Configure the GKE identity binding and grant the Google service account Vertex
-AI User access to the project. For a per-service identity, use
-`firewall.firewall.serviceAccount.annotations` instead of `applyGlobally`. To
-use a pre-created Kubernetes ServiceAccount, set `serviceAccount.create: false`
+To scope the identity to the Firewall, use
+`firewall.firewall.serviceAccount.annotations` instead of `applyGlobally`.
+To use a pre-created ServiceAccount on the gateway, set `serviceAccount.create: false`
 and `serviceAccount.name` to that account.
 
 ## Reach a provider through a private endpoint
 
 Some clusters cannot resolve the provider's hostname to its private endpoint,
-for example an on-premises cluster calling an Azure OpenAI or Foundry resource
+for example an on-premises cluster calling a Microsoft System One resource
 whose public endpoint is restricted. Set `hostAliases` on the gateway to add
-the private IP to the pod's `/etc/hosts`, with no change to cluster DNS:
+the private IP to the pod's `/etc/hosts` without changing cluster DNS.
 
 ```yaml
 firewall:
@@ -199,12 +157,11 @@ firewall:
       hostAliases:
         - ip: 10.20.30.40 # private endpoint IP
           hostnames:
-            - your-resource.openai.azure.com
-            - your-resource.cognitiveservices.azure.com
+            - your-resource.services.ai.azure.com
 ```
 
 Keep the public hostname in `decision.url`. The gateway still validates the
-provider's TLS certificate against that name; only the IP it connects to
+provider's TLS certificate against that name. Only the IP it connects to
 changes.
 
 `global.hostAliases` takes the same list and is added before the gateway's own
@@ -226,23 +183,20 @@ All paths below are relative to `firewall.firewall.gateway.decision`.
 | `doubleCheck` | `false` | `DECISION_SERVICE_DOUBLE_CHECK` |
 | `provider` | `typesafe` | `DECISION_SERVICE_PROVIDER` |
 | `model` | empty, provider default | `DECISION_SERVICE_MODEL` |
-| `url` | empty, provider default | `DECISION_SERVICE_URL` |
-| `auth` | `api_key` | `DECISION_SERVICE_AUTH` |
+| `url` | hosted providers only, provider default | `DECISION_SERVICE_URL` |
+| `auth` | hosted providers only, `api_key` | `DECISION_SERVICE_AUTH` |
 | `apiKeyExistingSecret.name` | empty | Secret supplying `DECISION_SERVICE_API_KEY` |
 | `apiKeyExistingSecret.key` | `DECISION_SERVICE_API_KEY` | Key in that Secret |
 | `cloudflareAccountId` | empty | `DECISION_SERVICE_CLOUDFLARE_ACCOUNT_ID` |
-| `entraScope` | `https://cognitiveservices.azure.com/.default` | `DECISION_SERVICE_ENTRA_SCOPE`, Azure AI Foundry only |
-| `project` | empty | `DECISION_SERVICE_PROJECT` |
-| `location` | `global` | `DECISION_SERVICE_LOCATION` |
-| `timeoutSeconds` | `5` | `DECISION_SERVICE_TIMEOUT_S` |
+| `timeoutSeconds` | `8` | `DECISION_SERVICE_TIMEOUT_S` |
 | `maxRetries` | `1` | `DECISION_SERVICE_MAX_RETRIES` |
 | `retryBackoffSeconds` | `0.25` | `DECISION_SERVICE_RETRY_BACKOFF_S` |
 | `healthCacheSeconds` | `30` | `DECISION_SERVICE_HEALTH_CACHE_S` |
 | `doubleCheckTimeoutSeconds` | `10` | `DECISION_SERVICE_DOUBLE_CHECK_TIMEOUT_S` |
 
-Zero retries and zero backoff are preserved. Health checks to
-`/v1/decision/health` call the provider and can incur charges; the gateway caches
-the result for `healthCacheSeconds`. Kubernetes probes still use `/health`.
+Zero retries and zero backoff are preserved. The gateway caches the result of
+`/v1/decision/health` for `healthCacheSeconds`. Hosted checks can incur charges.
+The local provider probes the worker's `/health` without running inference.
 
 The API key stays in the referenced Secret and never enters a ConfigMap or a
 chart-generated Secret. Secret changes require restarting the gateway, for

@@ -17,7 +17,7 @@ spec:
   selector:
     matchLabels:
       {{- include "firewall.worker.selectorLabels" (dict "name" $workerName) | nindent 6 }}
-  {{- $strategy := $defaults.deploymentStrategy | default "Recreate" }}
+  {{- $strategy := $workerCfg.deploymentStrategy | default $defaults.deploymentStrategy | default "Recreate" }}
   strategy:
     type: {{ $strategy }}
     {{- if eq $strategy "RollingUpdate" }}
@@ -126,9 +126,8 @@ spec:
       {{- end }}
       {{- $tolerations := $workerCfg.tolerations | default $defaults.tolerations }}
       {{- include "neuraltrust-platform.tolerations" (dict "ctx" $ "local" $tolerations) | nindent 6 }}
-      {{- $hostIPC := $workerCfg.hostIPC | default $defaults.hostIPC }}
-      {{- if $hostIPC }}
-      hostIPC: {{ $hostIPC }}
+      {{- if eq (include "firewall.worker.value" (dict "worker" $workerCfg "defaults" $defaults "key" "hostIPC" "fallback" false)) "true" }}
+      hostIPC: true
       {{- end }}
       {{- if $.Values.firewall.podSecurityContext }}
       securityContext:
@@ -136,9 +135,9 @@ spec:
       {{- end }}
       containers:
         - name: worker
-          {{- $wImage := $workerCfg.image | default $defaults.image }}
+          {{- $wImage := mustMergeOverwrite (deepCopy $defaults.image) ($workerCfg.image | default dict) }}
           {{- $wRepo := $wImage.repository | default "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu" }}
-          {{- $wTag := $wImage.tag | default "v2.63.4" }}
+          {{- $wTag := $wImage.tag | default "v3.0.0" }}
           image: {{ include "firewall.image" (dict "repository" $wRepo "tag" $wTag "global" $.Values.global) | quote }}
           imagePullPolicy: {{ $wImage.pullPolicy | default "IfNotPresent" }}
           {{- /* The firewall image CMD (`python -m src.serve`) dual-binds to 0.0.0.0
@@ -173,6 +172,18 @@ spec:
             {{- if eq (include "neuraltrust-platform.firewall.redis.login" (dict "ctx" $ "fw" $.Values.firewall)) "azure" }}
             {{- with include "neuraltrust-platform.azureIdentity.env" (dict "ctx" $ "skip" $workerCfg.extraEnv) | trim }}
             {{- . | nindent 12 }}
+            {{- end }}
+            {{- end }}
+            {{- /* Helm replaces lists on override. Keep runtime defaults unless
+                   explicitly overridden by name in extraEnv. */}}
+            {{- $overrides := dict }}
+            {{- range $workerCfg.extraEnv }}
+            {{- $_ := set $overrides .name true }}
+            {{- end }}
+            {{- range $name, $value := $workerCfg.defaultEnv }}
+            {{- if not (hasKey $overrides $name) }}
+            - name: {{ $name }}
+              value: {{ $value | quote }}
             {{- end }}
             {{- end }}
             {{- with $workerCfg.extraEnv }}
