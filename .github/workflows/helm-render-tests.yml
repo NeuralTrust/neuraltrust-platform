@@ -14,6 +14,7 @@ on:
       - "scripts/helm-render-tests/**"
       - "scripts/test-sizing-doc.sh"
       - "docs/sizing.md"
+      - "docs/values-reference.md"
       - ".github/workflows/helm-render-tests.yml"
 
 concurrency:

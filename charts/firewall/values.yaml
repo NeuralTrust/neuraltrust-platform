@@ -5,7 +5,7 @@ firewall:
     replicas: 2
     image:
       repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu
-      tag: v2.63.4
+      tag: v3.1.1
       pullPolicy: IfNotPresent
     resources:
       limits:
@@ -24,26 +24,21 @@ firewall:
       targetMemoryUtilizationPercentage: 90
     podDisruptionBudget:
       maxUnavailable: 1
-    # Hosted decision backend for /v1/decision and optional detector double checks.
-    # Umbrella path: firewall.firewall.gateway.decision. See docs/firewall-decision.md.
-    # These settings and the API key are injected into the gateway only.
+    # Gateway only. See docs/firewall-decision.md. Requires an in-cluster Firewall.
     decision:
       enabled: false
-      doubleCheck: false
-      # System One: typesafe | liquid | cloudflare | openai | microsoft | google
-      # General LLM: azure_foundry | vertex | gemini | openai_chat | anthropic
+      doubleCheck: false # Also review detector results with the decision model.
+      # neuraltrust (enable workers.decision-model) | typesafe | liquid | cloudflare | openai | microsoft | google
       provider: typesafe
-      model: "" # Provider default for System One; required deployment/model for LLMs.
-      url: "" # Provider default; required resource endpoint for azure_foundry.
-      auth: api_key # api_key | entra (microsoft and azure_foundry only)
+      model: "" # Provider default, nt-decision-1 for neuraltrust.
+      url: "" # Full endpoint override for hosted providers only.
+      auth: api_key # Hosted providers only. Microsoft also supports entra.
       apiKeyExistingSecret:
-        name: "" # Required for API-key auth, except vertex which uses Google credentials.
+        name: "" # Required for hosted API-key auth. Leave empty for neuraltrust or Entra ID.
         key: DECISION_SERVICE_API_KEY
       cloudflareAccountId: "" # Required for cloudflare unless url is supplied.
-      entraScope: "https://cognitiveservices.azure.com/.default" # azure_foundry only
-      project: "" # Required GCP project for vertex.
-      location: global # vertex region, or global
-      timeoutSeconds: 5
+      microsoftEntraScope: "" # Token scope for microsoft with auth=entra. Empty uses the Firewall default (https://cognitiveservices.azure.com/.default).
+      timeoutSeconds: 8
       maxRetries: 1
       retryBackoffSeconds: 0.25
       healthCacheSeconds: 30
@@ -58,8 +53,8 @@ firewall:
     # Extra envFrom sources appended to the gateway container (list of EnvFromSource: configMapRef/secretRef).
     extraEnvFrom: []
     # Extra /etc/hosts entries for the gateway pod (list of {ip, hostnames}), added
-    # after global.hostAliases. Example: the private endpoint IP of an Azure
-    # OpenAI/Foundry resource used as the decision model.
+    # after global.hostAliases. Example: the private endpoint IP of a Microsoft
+    # System One resource used as the decision model.
     hostAliases: []
   # --- Worker defaults (shared by all workers unless overridden) ---
   # Default: CPU image. For GPU, override image to firewall-gpu, add nvidia.com/gpu
@@ -72,7 +67,7 @@ firewall:
     image:
       repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu
       # Keep in lockstep with gateway.image.tag.
-      tag: v2.63.4
+      tag: v3.1.1
       pullPolicy: IfNotPresent
     replicas: 1
     # CPU-worker default: one HF transformer (~86M-class) per pod via ONNX.
@@ -111,6 +106,59 @@ firewall:
   #     extraEnvFrom:
   #       - configMapRef: { name: my-configmap }
   workers:
+    # Optional dedicated GPU. Deploy before or alongside gateway.decision.provider=neuraltrust.
+    decision-model:
+      enabled: false
+      module: src.workers.decision_model.app:app
+      image:
+        repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-decision-model
+        # Inherits workerDefaults.image.tag and pullPolicy unless overridden here.
+      replicas: 1
+      deploymentStrategy: Recreate # Release the GPU before scheduling the replacement.
+      hostIPC: false
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
+      resources:
+        requests:
+          cpu: "1"
+          memory: 4Gi
+          nvidia.com/gpu: "1"
+        limits:
+          cpu: "3"
+          memory: 8Gi
+          nvidia.com/gpu: "1"
+      startupProbe:
+        failureThreshold: 60
+      autoscaling:
+        enabled: false
+        minReplicas: 1
+        maxReplicas: 1
+        targetCPUUtilizationPercentage: 85
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      # Exclusive L4, independent of the shared GPU settings in firewall-config.
+      # The image user cannot traverse /root to reach the shared cache paths.
+      defaultEnv:
+        HF_HOME: /tmp/huggingface
+        TRITON_CACHE_DIR: /tmp/triton
+        CUDA_MPS_ACTIVE_THREAD_PERCENTAGE: "100"
+        CUDA_MPS_PINNED_DEVICE_MEM_LIMIT: "22000M"
+        FIREWALL_DEVICE: cuda:0
+        TRUSTRT_DTYPE: fp8
+        TRUSTRT_NUM_STREAMS: "1"
+        TRUSTRT_SYNC_MODE: blocking
+        TRUSTRT_WARMUP: "false"
+        DECISION_MODEL_ATTENTION_LAYOUT: state_sees_own_question
+        DECISION_MODEL_MAX_EXECUTION_TOKENS: "16384"
+      extraEnv: []
+      extraEnvFrom: []
     toxicity:
       enabled: true
       module: src.workers.toxicity.app:app

@@ -26,7 +26,7 @@ first="$(
     sed 's|^\./|neuraltrust-platform/|' |
     awk '{ n = gsub("/", "/"); print n "\t" $0 }' |
     sort -t "$(printf '\t')" -k1,1nr -k2,2r |
-    head -1 | cut -f2
+    awk -F '\t' 'NR == 1 { print $2 }' # not head: it closes the pipe on sort, which pipefail reports
 )"
 if [[ "$first" != "$check" ]]; then
   red "FAIL: the Helm version check must be the first template Helm executes"

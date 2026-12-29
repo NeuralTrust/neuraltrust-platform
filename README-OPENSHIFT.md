@@ -183,12 +183,13 @@ For watchdog (`watchdog.podSecurityContext`) and the OTel collector
 (65532 and 10001) is dropped. A different value you set is kept, for an SCC that
 admits it. The in-cluster Firewall is the exception below.
 
-Two workloads need a decision before install:
+These workloads need a decision before install:
 
 | Workload | Why | Options |
 |---|---|---|
 | Firewall gateway + workers | `firewall.firewall.securityContext` defaults to `runAsUser: 0` / `runAsNonRoot: false`, and `firewall.firewall.config.hfHome` and `tritonCacheDir` sit under `/root/.cache` | Grant `anyuid` to the `firewall` ServiceAccount, or override these values for an arbitrary UID |
 | GPU Firewall workers | `hostIPC: true` for CUDA MPS, plus GPU device resources | Dedicated SCC; only applies when GPU workers are opted into |
+| `decision-model` worker | Runs as UID and GID 10001. It needs no `hostIPC` | The same `anyuid` grant admits it; only applies when the worker is enabled |
 
 Granting `anyuid` to the one ServiceAccount is narrower than relaxing the
 namespace default:

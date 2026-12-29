@@ -6,9 +6,9 @@ suite_full || exit 0
 blue "==> Scenario 48: hostAliases for the Firewall gateway (Azure private endpoints)"
 FW_ARGS=(--set global.firewall.deploy=true
   --set firewall.firewall.gateway.decision.enabled=true
-  --set firewall.firewall.gateway.decision.provider=azure_foundry
-  --set firewall.firewall.gateway.decision.model=gpt-4o-mini
-  --set firewall.firewall.gateway.decision.url=https://example-res.openai.azure.com
+  --set firewall.firewall.gateway.decision.provider=microsoft
+  --set firewall.firewall.gateway.decision.model=Decision-1
+  --set firewall.firewall.gateway.decision.url=https://example-res.services.ai.azure.com/providers/microsoft/v1/systemone
   --set firewall.firewall.gateway.decision.apiKeyExistingSecret.name=decision-key)
 
 pod_aliases() { # file deployment -> JSON of spec.template.spec.hostAliases ("null" if absent)
@@ -45,13 +45,13 @@ assert_not_contains "$out" 'hostAliases:' "default: no hostAliases anywhere"
 out="$TMP/ha-local.yaml"
 render_default "$out" "${FW_ARGS[@]}" \
   --set 'firewall.firewall.gateway.hostAliases[0].ip=10.20.30.40' \
-  --set 'firewall.firewall.gateway.hostAliases[0].hostnames[0]=example-res.openai.azure.com' \
+  --set 'firewall.firewall.gateway.hostAliases[0].hostnames[0]=example-res.services.ai.azure.com' \
   --set 'firewall.firewall.gateway.hostAliases[0].hostnames[1]=example-res.cognitiveservices.azure.com'
 check "$(pod_aliases "$out" firewall)" \
-  '[{"hostnames":["example-res.openai.azure.com","example-res.cognitiveservices.azure.com"],"ip":"10.20.30.40"}]' \
+  '[{"hostnames":["example-res.services.ai.azure.com","example-res.cognitiveservices.azure.com"],"ip":"10.20.30.40"}]' \
   "local list reaches the gateway pod spec"
 check "$(others_with_aliases "$out")" "" "local list stays on the gateway only"
-assert_env_value "$out" firewall gateway DECISION_SERVICE_URL https://example-res.openai.azure.com \
+assert_env_value "$out" firewall gateway DECISION_SERVICE_URL https://example-res.services.ai.azure.com/providers/microsoft/v1/systemone \
   "decision URL keeps the public hostname (TLS name unchanged)"
 
 out="$TMP/ha-global.yaml"

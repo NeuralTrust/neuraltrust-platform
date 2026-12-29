@@ -33,7 +33,7 @@ dependencies:
       - v2
   # Control-plane App/UI — external only.
   - name: control-plane-app
-    version: 0.1.97
+    version: 0.1.98
     repository: file://./charts/control-plane-app
     tags:
       - neuraltrust
@@ -99,7 +99,7 @@ dependencies:
   # Firewall is part of TrustGuard. Templates follow the TrustGuard product
   # gate in both modes (opt-in in hybrid, opt-out in external).
   - name: firewall
-    version: 2.2.19
+    version: 3.0.2
     repository: file://./charts/firewall
     tags:
       - neuraltrust

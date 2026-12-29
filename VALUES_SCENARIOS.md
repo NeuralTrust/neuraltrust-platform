@@ -56,6 +56,7 @@ Layer these over a core example.
 |---|---|---|
 | [`values-openshift.yaml`](./values-openshift.yaml) | hybrid | Native OpenShift Routes. Sets `deploymentMode: hybrid`, so for external put it **before** the external file and re-assert `--set global.platform=openshift` |
 | [`values-dataplane-gpu.yaml.example`](./values-dataplane-gpu.yaml.example) | both | GPU Firewall workers |
+| [`values-firewall-decision.yaml.example`](./values-firewall-decision.yaml.example) | both | [NeuralTrust decision model](./docs/firewall-decision.md) on a dedicated GPU |
 | [`values-gateway-api.yaml.example`](./values-gateway-api.yaml.example) | any | HTTPRoutes on an existing Gateway instead of Ingress |
 
 For Kubernetes Ingress on OpenShift, set

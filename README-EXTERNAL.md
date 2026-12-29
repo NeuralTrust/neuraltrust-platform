@@ -222,6 +222,7 @@ contains:
 | `trustguard-data-plane`                                                                                                      | `/v1/guard` evaluation runtime                              |
 | `firewall`                                                                                                                   | NeuralTrust Firewall model server, only with `global.firewall.deploy: true` |
 | `prompt-jailbreak-worker`, `toxicity-worker`, `indirect-prompt-injections-worker`, `topic-guard-worker`, `complexity-worker`, `dlp-worker`, `multiturn-guard-worker` | Per-detector Firewall workers, only with `global.firewall.deploy: true` |
+| `decision-model-worker` | Optional [NeuralTrust decision model](./docs/firewall-decision.md) on a dedicated GPU |
 
 By default TrustGuard calls the NeuralTrust-hosted Firewall over outbound HTTPS
 (`firewall.neuraltrust.ai` or `firewall.us.neuraltrust.ai`, or Private Service
@@ -539,6 +540,7 @@ global:
 
 A disconnected cluster cannot reach the NeuralTrust-hosted Firewall, so it runs
 the Firewall in-cluster; mirror the `firewall-cpu` (or `firewall-gpu`) image too.
+If you enable the NeuralTrust decision worker, also mirror `firewall-decision-model`.
 
 Mirror **every** required image, including the ClickHouse and ClickStack
 collector images. With `global.observability` off, `imageRegistry`

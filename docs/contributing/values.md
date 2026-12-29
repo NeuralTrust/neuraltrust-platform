@@ -23,22 +23,24 @@ If most operators would need a key in their overlay, the default is wrong.
 2. Add it to `values-required.yaml` only when every operator must decide it.
 3. Touch `values-openshift.yaml` only when OpenShift behaves differently.
 4. Update the generic example that exercises it.
-5. For a key under `global`, run `ruby scripts/generate-values-schema.rb` and
-   commit `values.schema.json`. The render suite fails when it is stale.
+5. Run `ruby scripts/generate-values-schema.rb` and commit `values.schema.json`
+   and `docs/values-reference.md`. The render suite fails when either is stale.
 
 Document escape hatches in the comment on the default, not by adding them to
 every example.
 
 ## The schema
 
-`values.schema.json` is generated from `values.yaml`, never edited. It covers
-`global` so far. The first paragraph of a key's comment becomes its description
-and its value becomes its default. A `# @schema {...}` line in the comment, one
-line of JSON, adds the rest:
+`values.schema.json` and `docs/values-reference.md` are generated from
+`values.yaml`, never edited. The first paragraph of a key's comment becomes its
+description and its value becomes its default, so put a comment about a whole
+block above the block, not above its first key. A subchart key without a comment
+takes the one in `charts/<name>/values.yaml`. A `# @schema {...}` line in the
+comment, one line of JSON, adds the rest:
 
 - **`examples`** for the accepted values of a key. It refuses nothing. This is
   the right choice when the chart trims or lowercases the value, or reads it in
-  some modes only.
+  some modes only, which is the case for every subchart key.
 - **`enum`, `type` or `propertyNames`** only when the templates already refuse
   every other value, in every mode. Add a value that breaks it to `PROBES` in
   `scripts/helm-render-tests/68-values-schema.sh`.

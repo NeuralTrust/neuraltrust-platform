@@ -209,7 +209,7 @@ step "Resolving tags${DRY_RUN:+ }$([[ "$DRY_RUN" == true ]] && echo '(dry run)')
 CONTROL_PLANE_API=$(resolve control-plane-api control-plane-api)
 APP=$(resolve app app)
 DATA_PLANE_API=$(resolve data-plane-api data-plane-api)
-FIREWALL=$(resolve firewall firewall-cpu)          # firewall-gpu shares the tag
+FIREWALL=$(resolve firewall firewall-cpu)          # firewall-gpu and firewall-decision-model share the tag
 WATCHDOG=$(resolve watchdog watchdog)
 AGENTGATEWAY=$(resolve agentgateway agentgateway)
 TRUSTGUARD=$(resolve trustguard trustguard)

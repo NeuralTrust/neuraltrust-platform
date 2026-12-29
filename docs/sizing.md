@@ -38,6 +38,11 @@ provisioned in advance.
 
 ## Firewall on GPU
 
+The [optional NeuralTrust decision worker](./firewall-decision.md) adds one
+exclusive NVIDIA L4 per replica, with requests of 1 vCPU and 4 GiB RAM. Size
+it separately from the shared detector pool below. The counts in this guide
+exclude the decision worker.
+
 Start from [`values-dataplane-gpu.yaml.example`](../values-dataplane-gpu.yaml.example),
 which also runs the Firewall in-cluster (`global.firewall.deploy: true`; every
 mode otherwise uses the NeuralTrust-hosted one). With it, each Firewall worker requests 1 vCPU, 4 GiB, and one GPU, and is
