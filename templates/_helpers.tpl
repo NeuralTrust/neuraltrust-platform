@@ -3344,8 +3344,8 @@ clients that dial the API server by ClusterIP (client-go) off the proxy.
 Every name below is hardcoded or pinned by fullnameOverride. Names the
 operator can change are resolved through their helpers (they read only
 .Values.global, so they work from any subchart). Firewall worker Services are
-`<key>-worker`; the five shipped keys are listed, and any extra key is added
-when rendering inside the firewall subchart.
+`<key>-worker`. The default workers are listed here. The firewall subchart
+also adds enabled optional workers, including the decision model.
 */}}
 {{- define "neuraltrust-platform.proxy.noProxy" -}}
 {{- $p := default dict (default dict .Values.global).proxy -}}
@@ -3372,8 +3372,10 @@ when rendering inside the firewall subchart.
 {{- $entries = append $entries (include "neuraltrust-platform.clickstackEgress.fullname" .) -}}
 {{- $fw := .Values.firewall -}}
 {{- if and (kindIs "map" $fw) (kindIs "map" $fw.workers) -}}
-{{- range $name, $_ := $fw.workers -}}
+{{- range $name, $worker := $fw.workers -}}
+{{- if $worker.enabled -}}
 {{- $entries = append $entries (printf "%s-worker" $name) -}}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 {{- join "," (uniq $entries) -}}

@@ -981,20 +981,17 @@ Every other key of this subchart is in [`charts/firewall/values.yaml`](../charts
 | Key | Default | Description |
 |---|---|---|
 | `firewall.securityHardening` | `true` | Adds readOnlyRootFilesystem, drops capabilities, seccomp profile. Set to false to restore prior behavior. |
-| `firewall.firewall.gateway.decision` | | Hosted decision model or general LLM; gateway only. See docs/firewall-decision.md. Requires global.firewall.deploy=true and the TrustGuard product enabled. |
+| `firewall.firewall.gateway.decision` | | Gateway only. See docs/firewall-decision.md. Requires an in-cluster Firewall. |
 | `firewall.firewall.gateway.decision.enabled` | `false` |  |
-| `firewall.firewall.gateway.decision.doubleCheck` | `false` | Re-check texts flagged by jailbreak, toxicity, IPI, topic guard. |
-| `firewall.firewall.gateway.decision.provider` | `"typesafe"` | System One: typesafe \| liquid \| cloudflare \| openai \| microsoft \| google General LLM: azure_foundry \| vertex \| gemini \| openai_chat \| anthropic<br>Accepts `"typesafe"`, `"liquid"`, `"cloudflare"`, `"openai"`, `"microsoft"`, `"google"`, `"azure_foundry"`, `"vertex"`, `"gemini"`, `"openai_chat"`, `"anthropic"`. |
-| `firewall.firewall.gateway.decision.model` | `""` | Provider default for System One; required deployment/model for LLMs. |
-| `firewall.firewall.gateway.decision.url` | `""` | Provider default; required resource endpoint for azure_foundry. |
-| `firewall.firewall.gateway.decision.auth` | `"api_key"` | entra works with microsoft and azure_foundry only.<br>Accepts `"api_key"`, `"entra"`. |
-| `firewall.firewall.gateway.decision.apiKeyExistingSecret.name` | `""` | Secret in the release namespace; required for API-key auth except vertex. |
+| `firewall.firewall.gateway.decision.doubleCheck` | `false` | Also review detector results with the decision model. |
+| `firewall.firewall.gateway.decision.provider` | `"typesafe"` | neuraltrust runs in this cluster and needs workers.decision-model.enabled. The others are hosted.<br>Accepts `"neuraltrust"`, `"typesafe"`, `"liquid"`, `"cloudflare"`, `"openai"`, `"microsoft"`, `"google"`. |
+| `firewall.firewall.gateway.decision.model` | `""` | Provider default, nt-decision-1 for neuraltrust. |
+| `firewall.firewall.gateway.decision.url` | `""` | Full endpoint override for hosted providers only. |
+| `firewall.firewall.gateway.decision.auth` | `"api_key"` | Hosted providers only. entra works with microsoft only.<br>Accepts `"api_key"`, `"entra"`. |
+| `firewall.firewall.gateway.decision.apiKeyExistingSecret.name` | `""` | Required for hosted API-key auth. Leave empty for neuraltrust or Entra ID. |
 | `firewall.firewall.gateway.decision.apiKeyExistingSecret.key` | `"DECISION_SERVICE_API_KEY"` |  |
-| `firewall.firewall.gateway.decision.cloudflareAccountId` | `""` | cloudflare requires this unless url is set. |
-| `firewall.firewall.gateway.decision.entraScope` | `"https://cognitiveservices.azure.com/.default"` | azure_foundry only |
-| `firewall.firewall.gateway.decision.project` | `""` | Required for vertex, which uses the pod's Google credentials. |
-| `firewall.firewall.gateway.decision.location` | `"global"` | vertex region, or global |
-| `firewall.firewall.gateway.decision.timeoutSeconds` | `5` | Increase for general LLMs. |
+| `firewall.firewall.gateway.decision.cloudflareAccountId` | `""` | Required for cloudflare unless url is supplied. |
+| `firewall.firewall.gateway.decision.timeoutSeconds` | `8` |  |
 | `firewall.firewall.gateway.decision.maxRetries` | `1` |  |
 | `firewall.firewall.gateway.decision.retryBackoffSeconds` | `0.25` |  |
 | `firewall.firewall.gateway.decision.healthCacheSeconds` | `30` |  |
@@ -1038,6 +1035,10 @@ Every other key of this subchart is in [`charts/firewall/values.yaml`](../charts
 | `firewall.firewall.workerDefaults.autoscaling.targetCPUUtilizationPercentage` | `80` |  |
 | `firewall.firewall.workerDefaults.podDisruptionBudget.maxUnavailable` | `1` |  |
 | `firewall.firewall.workers` | | Per-worker extraEnv / extraEnvFrom default to empty; add them under a worker entry to inject extra env vars or envFrom sources into that specific worker container. Example:<br>toxicity:<br>enabled: true<br>module: src.workers.toxicity.app:app<br>extraEnv:<br>- name: MY_VAR<br>value: "literal"<br>extraEnvFrom:<br>- configMapRef: { name: my-configmap } |
+| `firewall.firewall.workers.decision-model` | | Optional dedicated GPU. Deploy before or alongside gateway.decision.provider=neuraltrust. |
+| `firewall.firewall.workers.decision-model.enabled` | `false` |  |
+| `firewall.firewall.workers.decision-model.module` | `"src.workers.decision_model.app:app"` |  |
+| `firewall.firewall.workers.decision-model.image.repository` | `"europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-decision-model"` |  |
 | `firewall.firewall.workers.toxicity.enabled` | `true` |  |
 | `firewall.firewall.workers.toxicity.module` | `"src.workers.toxicity.app:app"` |  |
 | `firewall.firewall.workers.toxicity.extraEnv` | `[]` |  |

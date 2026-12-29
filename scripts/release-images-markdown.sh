@@ -75,6 +75,7 @@ emit_row "postgres (in-cluster)" "$(yq_get "$V" '.global.postgresql.image.reposi
 # Optional add-ons.
 emit_row "firewall-gateway (cpu)" "$(yq_get "$V" '.firewall.firewall.gateway.image.repository')" "$(yq_get "$V" '.firewall.firewall.gateway.image.tag')"
 emit_row "firewall-worker (cpu default)" "$(yq_get "$V" '.firewall.firewall.workerDefaults.image.repository')" "$(yq_get "$V" '.firewall.firewall.workerDefaults.image.tag')"
+emit_row "firewall-decision-model (optional GPU)" "$(yq_get "$V" '.firewall.firewall.workers."decision-model".image.repository')" "$(yq_get "$V" '.firewall.firewall.workerDefaults.image.tag')"
 emit_row "opentelemetry-collector-contrib (umbrella)" "$(yq_get "$V" '.global.observability.collector.image.repository')" "$(yq_get "$V" '.global.observability.collector.image.tag')"
 emit_row "opentelemetry-collector-contrib (clickstack egress)" "$(yq_get "$V" '.global.clickstack.egress.image.repository')" "$(yq_get "$V" '.global.clickstack.egress.image.tag')"
 emit_row "opentelemetry-collector-contrib (clickstack ingest gateway, saas)" "$(yq_get "$CSGW" '.image.repository')" "$(yq_get "$V" '.["clickstack-ingest-gateway"].image.tag')"

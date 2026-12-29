@@ -1,36 +1,58 @@
 {{- if eq (include "firewall.enabled" .) "true" -}}
 {{- $d := default dict .Values.firewall.gateway.decision -}}
 {{- $path := "firewall.firewall.gateway.decision" -}}
+{{- $worker := index .Values.firewall.workers "decision-model" | default dict -}}
+{{- if and $worker.enabled (hasKey (default dict .Values.firewall.config.extraEnv) "DECISION_MODEL_WORKER_URL") -}}
+  {{- fail "remove DECISION_MODEL_WORKER_URL from config.extraEnv; the decision-model worker sets it" -}}
+{{- end -}}
+{{- $providers := list "neuraltrust" "typesafe" "liquid" "cloudflare" "openai" "microsoft" "google" -}}
+{{- $removed := list "azure_foundry" "vertex" "gemini" "openai_chat" "anthropic" -}}
+{{- /* The gateway exits at startup on a removed provider, so refuse one set through
+       extraEnv too. A gateway image pinned to v2 still accepts it. */ -}}
+{{- $gwTag := .Values.firewall.gateway.image.tag | default "" | toString -}}
+{{- if or (not $gwTag) (regexMatch "^v?([3-9]|[1-9][0-9]+)\\." $gwTag) -}}
+  {{- $envProvider := index (default dict .Values.firewall.config.extraEnv) "DECISION_SERVICE_PROVIDER" | default "" -}}
+  {{- range .Values.firewall.gateway.extraEnv -}}
+    {{- if eq .name "DECISION_SERVICE_PROVIDER" -}}{{- $envProvider = .value | default "" -}}{{- end -}}
+  {{- end -}}
+  {{- if has $envProvider $removed -}}
+    {{- fail (printf "DECISION_SERVICE_PROVIDER=%s was removed in Firewall v3.0.0; use one of: %s. See docs/firewall-decision.md" $envProvider (join ", " $providers)) -}}
+  {{- end -}}
+{{- end -}}
 {{- if and $d.doubleCheck (not $d.enabled) -}}
   {{- fail (printf "%s.doubleCheck=true requires decision.enabled=true" $path) -}}
 {{- end -}}
 {{- if $d.enabled -}}
-{{- $providers := list "typesafe" "liquid" "cloudflare" "openai" "microsoft" "google" "azure_foundry" "vertex" "gemini" "openai_chat" "anthropic" -}}
+{{- if has $d.provider $removed -}}
+  {{- fail (printf "%s.provider=%s was removed in Firewall v3.0.0; provider must be one of: %s. See docs/firewall-decision.md" $path $d.provider (join ", " $providers)) -}}
+{{- end -}}
 {{- if not (has $d.provider $providers) -}}
   {{- fail (printf "%s.provider must be one of: %s" $path (join ", " $providers)) -}}
 {{- end -}}
 {{- if not (has $d.auth (list "api_key" "entra")) -}}
   {{- fail (printf "%s.auth must be api_key or entra" $path) -}}
 {{- end -}}
-{{- if and (eq $d.auth "entra") (not (has $d.provider (list "microsoft" "azure_foundry"))) -}}
-  {{- fail (printf "%s.auth=entra requires provider=microsoft or azure_foundry" $path) -}}
+{{- if and (eq $d.auth "entra") (ne $d.provider "microsoft") -}}
+  {{- fail (printf "%s.auth=entra requires provider=microsoft" $path) -}}
 {{- end -}}
 {{- $secret := default dict $d.apiKeyExistingSecret -}}
-{{- $keyAuth := and (ne $d.provider "vertex") (ne $d.auth "entra") -}}
+{{- $keyAuth := and (ne $d.provider "neuraltrust") (ne $d.auth "entra") -}}
 {{- if and $keyAuth (not $secret.name) -}}
   {{- fail (printf "%s.apiKeyExistingSecret.name is required for API-key authentication" $path) -}}
 {{- end -}}
 {{- if and (not $keyAuth) $secret.name -}}
-  {{- fail (printf "%s.apiKeyExistingSecret.name is unused with Entra ID or Vertex AI; remove it" $path) -}}
+  {{- fail (printf "%s.apiKeyExistingSecret.name is unused with Entra ID or neuraltrust; remove it" $path) -}}
 {{- end -}}
-{{- if and (has $d.provider (list "azure_foundry" "vertex" "gemini" "openai_chat" "anthropic")) (not $d.model) -}}
-  {{- fail (printf "%s.model is required for provider=%s" $path $d.provider) -}}
-{{- end -}}
-{{- if and (eq $d.provider "azure_foundry") (not $d.url) -}}
-  {{- fail (printf "%s.url is required for provider=azure_foundry" $path) -}}
-{{- end -}}
-{{- if and (eq $d.provider "vertex") (not $d.project) -}}
-  {{- fail (printf "%s.project is required for provider=vertex" $path) -}}
+{{- if eq $d.provider "neuraltrust" -}}
+  {{- if not $worker.enabled -}}
+    {{- fail (printf "%s.provider=neuraltrust requires firewall.firewall.workers.decision-model.enabled=true" $path) -}}
+  {{- end -}}
+  {{- if and $d.model (ne $d.model "nt-decision-1") -}}
+    {{- fail (printf "%s.model must be nt-decision-1 for provider=neuraltrust" $path) -}}
+  {{- end -}}
+  {{- if $d.url -}}
+    {{- fail (printf "%s.url is unused with provider=neuraltrust; remove it to use the in-cluster worker" $path) -}}
+  {{- end -}}
 {{- end -}}
 {{- if and (eq $d.provider "cloudflare") (not $d.url) (not $d.cloudflareAccountId) -}}
   {{- fail (printf "%s.cloudflareAccountId is required for provider=cloudflare unless url is set" $path) -}}
@@ -39,6 +61,9 @@
        for each name the block emits; other DECISION_SERVICE_* stay in extraEnv. */ -}}
 {{- $managed := splitList " " (include "firewall.decision.managedEnv" .) -}}
 {{- range .Values.firewall.gateway.extraEnv -}}
+  {{- if and (eq $d.provider "neuraltrust") (eq .name "DECISION_MODEL_WORKER_URL") -}}
+    {{- fail "remove DECISION_MODEL_WORKER_URL from gateway.extraEnv; the decision-model worker sets it" -}}
+  {{- end -}}
   {{- if and (hasPrefix "DECISION_SERVICE_" .name) (has (trimPrefix "DECISION_SERVICE_" .name) $managed) -}}
     {{- fail (printf "%s.enabled=true manages %s; remove %s from gateway.extraEnv" $path .name .name) -}}
   {{- end -}}

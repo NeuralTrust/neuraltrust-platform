@@ -15,9 +15,26 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 - **Values reference.** [`docs/values-reference.md`](./docs/values-reference.md)
   lists every key in `values.yaml` with its default, what it does and, where they
   are fixed, the values it accepts. It is generated from `values.yaml`.
+- The in-cluster Firewall can run the NeuralTrust decision model on a dedicated
+  GPU. Enable `firewall.firewall.workers.decision-model.enabled` and set
+  `firewall.firewall.gateway.decision` to `{enabled: true, provider: neuraltrust}`.
+  The worker is off by default. See [Firewall decision models](docs/firewall-decision.md).
 
 ### Changed
 
+- **Firewall v3 calls decision models only** (default image `v3.0.0`, was
+  `v2.63.4`). This affects the in-cluster Firewall (`global.firewall.deploy: true`).
+  - **Before you upgrade, replace a removed provider.** `azure_foundry`, `vertex`,
+    `gemini`, `openai_chat` and `anthropic` called general LLMs and no longer
+    exist. The upgrade stops with an error that names the setting, also when it
+    is set through `extraEnv`. For a decision model on Azure, use `microsoft`: it
+    needs a decision model deployment and its own endpoint URL. The `project`,
+    `location` and `entraScope` keys are gone. See
+    [Firewall decision models](docs/firewall-decision.md).
+  - **`POST /v1/decision/checks` is gone.** Use `POST /v1/decision`, or
+    `decision.doubleCheck` to review detector results.
+  - A decision call now times out after 8 seconds by default, not 5.
+- **Console `v4.24.0`** (was `v4.23.0`). No values change is needed.
 - **`values.schema.json` now covers the subchart blocks** as well as `global`, so
   editors can complete and describe those keys too. It refuses nothing new, and no
   values change is needed.

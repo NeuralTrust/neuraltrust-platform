@@ -1630,25 +1630,22 @@
             "gateway": {
               "properties": {
                 "decision": {
-                  "description": "Hosted decision model or general LLM; gateway only. See docs/firewall-decision.md.\nRequires global.firewall.deploy=true and the TrustGuard product enabled.",
+                  "description": "Gateway only. See docs/firewall-decision.md. Requires an in-cluster Firewall.",
                   "properties": {
                     "enabled": {"default":false},
-                    "doubleCheck": {"description":"Re-check texts flagged by jailbreak, toxicity, IPI, topic guard.","default":false},
-                    "provider": {"description":"System One: typesafe | liquid | cloudflare | openai | microsoft | google\nGeneral LLM: azure_foundry | vertex | gemini | openai_chat | anthropic","default":"typesafe","examples":["typesafe","liquid","cloudflare","openai","microsoft","google","azure_foundry","vertex","gemini","openai_chat","anthropic"]},
-                    "model": {"description":"Provider default for System One; required deployment/model for LLMs.","default":""},
-                    "url": {"description":"Provider default; required resource endpoint for azure_foundry.","default":""},
-                    "auth": {"description":"entra works with microsoft and azure_foundry only.","default":"api_key","examples":["api_key","entra"]},
+                    "doubleCheck": {"description":"Also review detector results with the decision model.","default":false},
+                    "provider": {"description":"neuraltrust runs in this cluster and needs workers.decision-model.enabled. The others are hosted.","default":"typesafe","examples":["neuraltrust","typesafe","liquid","cloudflare","openai","microsoft","google"]},
+                    "model": {"description":"Provider default, nt-decision-1 for neuraltrust.","default":""},
+                    "url": {"description":"Full endpoint override for hosted providers only.","default":""},
+                    "auth": {"description":"Hosted providers only. entra works with microsoft only.","default":"api_key","examples":["api_key","entra"]},
                     "apiKeyExistingSecret": {
                       "properties": {
-                        "name": {"description":"Secret in the release namespace; required for API-key auth except vertex.","default":""},
+                        "name": {"description":"Required for hosted API-key auth. Leave empty for neuraltrust or Entra ID.","default":""},
                         "key": {"default":"DECISION_SERVICE_API_KEY"}
                       }
                     },
-                    "cloudflareAccountId": {"description":"cloudflare requires this unless url is set.","default":""},
-                    "entraScope": {"description":"azure_foundry only","default":"https://cognitiveservices.azure.com/.default"},
-                    "project": {"description":"Required for vertex, which uses the pod's Google credentials.","default":""},
-                    "location": {"description":"vertex region, or global","default":"global"},
-                    "timeoutSeconds": {"description":"Increase for general LLMs.","default":5},
+                    "cloudflareAccountId": {"description":"Required for cloudflare unless url is supplied.","default":""},
+                    "timeoutSeconds": {"default":8},
                     "maxRetries": {"default":1},
                     "retryBackoffSeconds": {"default":0.25},
                     "healthCacheSeconds": {"default":30},
@@ -1758,6 +1755,18 @@
             "workers": {
               "description": "Per-worker extraEnv / extraEnvFrom default to empty; add them under a worker entry\nto inject extra env vars or envFrom sources into that specific worker container.\nExample:\ntoxicity:\nenabled: true\nmodule: src.workers.toxicity.app:app\nextraEnv:\n- name: MY_VAR\nvalue: \"literal\"\nextraEnvFrom:\n- configMapRef: { name: my-configmap }",
               "properties": {
+                "decision-model": {
+                  "description": "Optional dedicated GPU. Deploy before or alongside gateway.decision.provider=neuraltrust.",
+                  "properties": {
+                    "enabled": {"default":false},
+                    "module": {"default":"src.workers.decision_model.app:app"},
+                    "image": {
+                      "properties": {
+                        "repository": {"default":"europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-decision-model"}
+                      }
+                    }
+                  }
+                },
                 "toxicity": {
                   "properties": {
                     "enabled": {"default":true},

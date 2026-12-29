@@ -203,7 +203,10 @@ NeuralTrust, which sends it over a secure channel. To run the Firewall
 in-cluster, set `global.firewall.deploy: true`; see
 [VALUES_SCENARIOS.md](./VALUES_SCENARIOS.md#scenario-neuraltrust-hosted-firewall).
 
-In-cluster CPU workers use chart defaults. GPU workers require a GPU image,
+The optional [NeuralTrust decision model](./docs/firewall-decision.md) uses a
+dedicated GPU and its own image. It can run alongside CPU detector workers.
+
+In-cluster CPU workers use chart defaults. Shared GPU workers require a GPU image,
 resource limit, node selection, toleration, and `hostIPC`:
 
 ```yaml

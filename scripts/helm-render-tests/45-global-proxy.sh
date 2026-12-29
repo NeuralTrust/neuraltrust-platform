@@ -54,9 +54,9 @@ assert_env_value "$out45e" control-plane-app init-db HTTPS_PROXY "http://proxy.c
 # gateway, the only caller of the workers.
 out45f="$TMP/scenario-45-firewall.yaml"
 render_default "$out45f" -f "$proxy_values" --set global.deploymentMode=external \
-  --set global.firewall.deploy=true --set-json 'firewall.firewall.workers.custom-model={"enabled":true}'
-assert_env_value "$out45f" firewall gateway NO_PROXY "${want_no_proxy},custom-model-worker" \
-  "firewall gateway: NO_PROXY includes an operator-added worker"
+  -f "$CHART_DIR/values-firewall-decision.yaml.example" --set-json 'firewall.firewall.workers.custom-model={"enabled":true}'
+assert_env_value "$out45f" firewall gateway NO_PROXY "${want_no_proxy},custom-model-worker,decision-model-worker" \
+  "firewall gateway: NO_PROXY includes custom and decision workers"
 
 out45h="$TMP/scenario-45-hybrid.yaml"
 render_default "$out45h" -f "$proxy_values"

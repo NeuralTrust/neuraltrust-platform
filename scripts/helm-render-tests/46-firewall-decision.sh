@@ -11,6 +11,60 @@ KEY_ARGS=(--set firewall.firewall.gateway.decision.apiKeyExistingSecret.name=dec
 out="$TMP/default.yaml"
 render_default "$out" "${FW_ARGS[@]}"
 assert_not_contains "$out" DECISION_SERVICE_ "decision backend adds no env by default"
+assert_not_contains "$out" 'decision-model-worker|DECISION_MODEL_WORKER_URL' "no decision worker by default"
+
+WORKER_ARGS=(--set firewall.firewall.workers.decision-model.enabled=true)
+LOCAL_ARGS=("${DECISION_ARGS[@]}" "${WORKER_ARGS[@]}" --set firewall.firewall.gateway.decision.provider=neuraltrust)
+
+# The worker can be rolled out before changing the gateway provider.
+out="$TMP/staged.yaml"
+render_default "$out" "${FW_ARGS[@]}" "${WORKER_ARGS[@]}" --set global.imageRegistry=mirror.example.test
+assert_not_contains "$out" DECISION_SERVICE_ "staging the worker leaves gateway decisions off"
+document_named_kind "$out" Deployment decision-model-worker "$TMP/worker.yaml"
+document_named_kind "$out" Service decision-model-worker "$TMP/service.yaml"
+fw_tag="$(ruby -ryaml -e 'puts YAML.load_file(ARGV[0]).fetch("appVersion")' "$CHART_DIR/charts/firewall/Chart.yaml")"
+assert_contains "$TMP/worker.yaml" "mirror.example.test/firewall-decision-model:$fw_tag" "dedicated image follows global registry and Firewall version"
+assert_contains "$TMP/worker.yaml" 'src.workers.decision_model.app:app' "decision worker module"
+assert_occurrences "$TMP/worker.yaml" 'nvidia.com/gpu: "1"' 2 "one GPU requested and limited"
+assert_contains "$TMP/worker.yaml" 'runAsNonRoot: true' "decision worker uses the non-root image user"
+assert_contains "$TMP/worker.yaml" 'failureThreshold: 60' "startup probe allows time for model loading"
+assert_contains "$TMP/service.yaml" 'port: 80$' "decision service exposes port 80"
+assert_contains "$out" 'DECISION_MODEL_WORKER_URL: "http://decision-model-worker:80"' "gateway can resolve the worker"
+
+out="$TMP/local.yaml"
+render_default "$out" -f "$CHART_DIR/values-firewall-decision.yaml.example" \
+  --set firewall.firewall.serviceAccount.create=false \
+  --set firewall.firewall.serviceAccount.name=existing-firewall \
+  --set firewall.firewall.workerDefaults.hostIPC=true \
+  --set firewall.firewall.workerDefaults.deploymentStrategy=RollingUpdate \
+  --set firewall.firewall.workerDefaults.image.repository=mirror.example.test/firewall-gpu \
+  --set firewall.firewall.workerDefaults.image.tag=test-tag \
+  --set 'firewall.firewall.workers.decision-model.extraEnv[0].name=TRUSTRT_NUM_STREAMS' \
+  --set-string 'firewall.firewall.workers.decision-model.extraEnv[0].value=2'
+document_named_kind "$out" Deployment firewall "$TMP/gateway.yaml"
+assert_contains "$TMP/gateway.yaml" 'serviceAccountName: existing-firewall' "gateway selects the pre-created identity ServiceAccount"
+assert_contains "$TMP/gateway.yaml" 'name: firewall-config' "gateway reads the worker URL from firewall-config"
+for pair in PROVIDER=neuraltrust MODEL=nt-decision-1 DOUBLE_CHECK=true TIMEOUT_S=8 API_KEY=ABSENT AUTH=ABSENT URL=ABSENT; do
+  assert_env_value "$out" firewall gateway "DECISION_SERVICE_${pair%%=*}" "${pair#*=}" "local decision setting $pair"
+done
+document_named_kind "$out" Deployment decision-model-worker "$TMP/worker.yaml"
+assert_contains "$TMP/worker.yaml" 'firewall-decision-model:test-tag' "worker inherits the release tag only"
+assert_not_contains "$TMP/worker.yaml" 'hostIPC: true|DECISION_SERVICE_' "no shared IPC or gateway settings on the decision worker"
+assert_contains "$TMP/worker.yaml" 'type: Recreate' "decision worker releases the GPU before replacement"
+assert_occurrences "$TMP/worker.yaml" 'name: TRUSTRT_NUM_STREAMS' 1 "no duplicate runtime overrides"
+for pair in FIREWALL_DEVICE=cuda:0 TRUSTRT_DTYPE=fp8 TRUSTRT_NUM_STREAMS=2 CUDA_MPS_ACTIVE_THREAD_PERCENTAGE=100 \
+    CUDA_MPS_PINNED_DEVICE_MEM_LIMIT=22000M HF_HOME=/tmp/huggingface TRITON_CACHE_DIR=/tmp/triton; do
+  assert_env_value "$out" decision-model-worker worker "${pair%%=*}" "${pair#*=}" "decision worker runtime $pair"
+done
+ruby -ryaml -e '
+  refs = ARGV.map do |path|
+    container = YAML.load_file(path).dig("spec", "template", "spec", "containers", 0)
+    container["env"].find { |e| e["name"] == "JWT_SECRET" }.dig("valueFrom", "secretKeyRef")
+  end
+  abort "gateway and worker must share JWT_SECRET" unless refs.first && refs.uniq.size == 1
+' "$TMP/gateway.yaml" "$TMP/worker.yaml"
+green "ok  - gateway and decision worker share the internal JWT Secret"
+assert_env_value "$out" toxicity-worker worker TRUSTRT_DTYPE ABSENT "decision runtime settings stay off other workers"
 
 out="$TMP/decision.yaml"
 render_default "$out" "${DECISION_ARGS[@]}" "${KEY_ARGS[@]}" \
@@ -47,13 +101,12 @@ ruby -ryaml -e '
 ' "$out"
 green "ok  - decision credentials and settings reach only the gateway, with no duplicate env"
 
-# General LLMs require a model. Both provider families accept Secret references.
-for provider in typesafe cloudflare openai google gemini openai_chat anthropic; do
+# Hosted decision models use a Secret unless Microsoft Entra ID is selected.
+for provider in typesafe cloudflare openai microsoft google; do
   out="$TMP/$provider.yaml"
   args=("${DECISION_ARGS[@]}" "${KEY_ARGS[@]}" --set "firewall.firewall.gateway.decision.provider=$provider")
   case "$provider" in
     cloudflare) args+=(--set firewall.firewall.gateway.decision.cloudflareAccountId=account-123) ;;
-    gemini|openai_chat|anthropic) args+=(--set firewall.firewall.gateway.decision.model=test-model) ;;
   esac
   render_default "$out" "${args[@]}"
   assert_env_value "$out" firewall gateway DECISION_SERVICE_PROVIDER "$provider" "$provider provider renders"
@@ -67,19 +120,17 @@ assert_env_value "$TMP/cloudflare.yaml" firewall gateway DECISION_SERVICE_CLOUDF
 # Entra identity must work even when Redis uses password authentication.
 out="$TMP/entra.yaml"
 render_default "$out" "${DECISION_ARGS[@]}" \
-  --set firewall.firewall.gateway.decision.provider=azure_foundry \
+  --set firewall.firewall.gateway.decision.provider=microsoft \
   --set firewall.firewall.gateway.decision.auth=entra \
   --set firewall.firewall.gateway.decision.model=deployment \
   --set firewall.firewall.gateway.decision.url=https://foundry.example.test \
-  --set firewall.firewall.gateway.decision.entraScope=https://scope.example.test/.default \
   --set global.azureIdentity.method=service-principal \
   --set global.azureIdentity.clientId=client --set global.azureIdentity.tenantId=tenant \
   --set global.azureIdentity.clientSecret.name=azure-credential
 assert_env_value "$out" firewall gateway AZURE_CLIENT_ID client "decision Entra auth receives the client ID"
 assert_env_value "$out" firewall gateway AZURE_CLIENT_SECRET secretKeyRef:azure-credential/AZURE_CLIENT_SECRET \
   "decision Entra auth receives the client Secret reference"
-assert_env_value "$out" firewall gateway DECISION_SERVICE_ENTRA_SCOPE https://scope.example.test/.default \
-  "Foundry receives the custom Entra scope"
+assert_not_contains "$out" 'DECISION_SERVICE_(ENTRA_SCOPE|PROJECT|LOCATION)' "no LLM-only settings"
 assert_env_value "$out" firewall gateway DECISION_SERVICE_API_KEY ABSENT "Entra auth has no API-key reference"
 
 out="$TMP/aks.yaml"
@@ -93,20 +144,6 @@ assert_contains "$TMP/gateway.yaml" 'azure.workload.identity/use: "true"' "decis
 document_named_kind "$out" ServiceAccount firewall "$TMP/sa.yaml"
 assert_contains "$TMP/sa.yaml" 'azure.workload.identity/client-id: client' "Firewall ServiceAccount receives the Azure identity"
 
-out="$TMP/vertex.yaml"
-render_default "$out" "${DECISION_ARGS[@]}" \
-  --set firewall.firewall.gateway.decision.provider=vertex \
-  --set firewall.firewall.gateway.decision.model=test-model \
-  --set firewall.firewall.gateway.decision.project=test-project \
-  --set firewall.firewall.gateway.decision.location=europe-west1 \
-  --set firewall.firewall.serviceAccount.create=false \
-  --set firewall.firewall.serviceAccount.name=existing-firewall
-assert_env_value "$out" firewall gateway DECISION_SERVICE_PROJECT test-project "Vertex receives the project"
-assert_env_value "$out" firewall gateway DECISION_SERVICE_LOCATION europe-west1 "Vertex receives the location"
-assert_env_value "$out" firewall gateway DECISION_SERVICE_API_KEY ABSENT "Vertex uses Google credentials without a Secret"
-document_named_kind "$out" Deployment firewall "$TMP/gateway.yaml"
-assert_contains "$TMP/gateway.yaml" 'serviceAccountName: existing-firewall' "gateway selects the pre-created identity ServiceAccount"
-
 blue "==> Scenario 46b: invalid decision configuration fails at render time"
 assert_render_fails_with 'doubleCheck=true requires decision.enabled=true' "double check needs an enabled backend" \
   "${FW_ARGS[@]}" --set firewall.firewall.gateway.decision.doubleCheck=true
@@ -115,14 +152,36 @@ assert_render_fails_with 'provider must be one of' "unknown providers fail" "${D
   --set firewall.firewall.gateway.decision.provider=unknown
 assert_render_fails_with 'auth must be api_key or entra' "unknown auth fails" "${DECISION_ARGS[@]}" \
   --set firewall.firewall.gateway.decision.auth=unknown
-assert_render_fails_with 'auth=entra requires provider=microsoft or azure_foundry' "Entra needs an Azure backend" \
+assert_render_fails_with 'auth=entra requires provider=microsoft' "Entra needs an Azure backend" \
   "${DECISION_ARGS[@]}" --set firewall.firewall.gateway.decision.auth=entra
-assert_render_fails_with 'model is required' "general LLM needs a model" "${DECISION_ARGS[@]}" "${KEY_ARGS[@]}" \
-  --set firewall.firewall.gateway.decision.provider=gemini
-assert_render_fails_with 'url is required' "Foundry needs a resource endpoint" "${DECISION_ARGS[@]}" "${KEY_ARGS[@]}" \
-  --set firewall.firewall.gateway.decision.provider=azure_foundry --set firewall.firewall.gateway.decision.model=test-model
-assert_render_fails_with 'project is required' "Vertex needs a project" "${DECISION_ARGS[@]}" \
-  --set firewall.firewall.gateway.decision.provider=vertex --set firewall.firewall.gateway.decision.model=test-model
+for provider in azure_foundry vertex gemini openai_chat anthropic; do
+  assert_render_fails_with "provider=$provider was removed in Firewall v3.0.0" "removed LLM provider $provider fails" \
+    "${DECISION_ARGS[@]}" "${KEY_ARGS[@]}" --set "firewall.firewall.gateway.decision.provider=$provider"
+done
+# The gateway reads the same variable from extraEnv, and exits on a removed value.
+ENV_PROVIDER=(--set 'firewall.firewall.gateway.extraEnv[0].name=DECISION_SERVICE_PROVIDER'
+  --set 'firewall.firewall.gateway.extraEnv[0].value=azure_foundry')
+assert_render_fails_with 'DECISION_SERVICE_PROVIDER=azure_foundry was removed' "removed provider in gateway.extraEnv fails" \
+  "${FW_ARGS[@]}" "${ENV_PROVIDER[@]}"
+assert_render_fails_with 'DECISION_SERVICE_PROVIDER=vertex was removed' "removed provider in config.extraEnv fails" \
+  "${FW_ARGS[@]}" --set firewall.firewall.config.extraEnv.DECISION_SERVICE_PROVIDER=vertex
+render_default "$TMP/pinned.yaml" "${FW_ARGS[@]}" "${ENV_PROVIDER[@]}" --set firewall.firewall.gateway.image.tag=v2.63.4
+assert_env_value "$TMP/pinned.yaml" firewall gateway DECISION_SERVICE_PROVIDER azure_foundry \
+  "a gateway pinned to v2 keeps its extraEnv provider"
+render_default "$TMP/kept.yaml" "${FW_ARGS[@]}" --set 'firewall.firewall.gateway.extraEnv[0].name=DECISION_SERVICE_PROVIDER' \
+  --set 'firewall.firewall.gateway.extraEnv[0].value=google'
+assert_env_value "$TMP/kept.yaml" firewall gateway DECISION_SERVICE_PROVIDER google "a supported provider in extraEnv renders"
+assert_render_fails_with 'requires firewall.firewall.workers.decision-model.enabled=true' "local provider needs the worker" \
+  "${DECISION_ARGS[@]}" --set firewall.firewall.gateway.decision.provider=neuraltrust
+assert_render_fails_with 'apiKeyExistingSecret.name is unused' "local provider rejects API keys" "${LOCAL_ARGS[@]}" "${KEY_ARGS[@]}"
+assert_render_fails_with 'model must be nt-decision-1' "local provider rejects another model" "${LOCAL_ARGS[@]}" \
+  --set firewall.firewall.gateway.decision.model=d1
+assert_render_fails_with 'url is unused' "local provider rejects hosted URLs" "${LOCAL_ARGS[@]}" \
+  --set firewall.firewall.gateway.decision.url=https://example.test
+assert_render_fails_with 'remove DECISION_MODEL_WORKER_URL' "local worker endpoint cannot be redirected" "${LOCAL_ARGS[@]}" \
+  --set 'firewall.firewall.gateway.extraEnv[0].name=DECISION_MODEL_WORKER_URL'
+assert_render_fails_with 'remove DECISION_MODEL_WORKER_URL' "staged worker URL has one ConfigMap entry" \
+  "${FW_ARGS[@]}" "${WORKER_ARGS[@]}" --set firewall.firewall.config.extraEnv.DECISION_MODEL_WORKER_URL=http://example.test
 assert_render_fails_with 'cloudflareAccountId is required' "Cloudflare needs an account or URL" \
   "${DECISION_ARGS[@]}" "${KEY_ARGS[@]}" --set firewall.firewall.gateway.decision.provider=cloudflare
 assert_render_fails_with 'apiKeyExistingSecret.name is unused' "identity auth rejects an unused API key" \
@@ -151,5 +210,6 @@ render_default "$out" "${FW_ARGS[@]}" \
 assert_env_value "$out" firewall gateway DECISION_SERVICE_MODEL legacy-model "legacy decision env still works"
 
 # An unconfigured, undeployed Firewall cannot block a hosted-Firewall install.
-render_default "$TMP/hosted.yaml" --set firewall.firewall.gateway.decision.enabled=true
+render_default "$TMP/hosted.yaml" "${LOCAL_ARGS[@]}" --set global.firewall.deploy=false
+assert_not_contains "$TMP/hosted.yaml" 'decision-model-worker|DECISION_MODEL_WORKER_URL' "hosted Firewall skips GPU worker"
 assert_not_contains "$TMP/hosted.yaml" DECISION_SERVICE_ "hosted Firewall ignores local decision settings"

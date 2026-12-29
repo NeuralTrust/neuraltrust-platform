@@ -1,0 +1,20 @@
+# Layer over a TrustGuard installation with a dedicated NVIDIA L4 or equivalent.
+# If the cluster also shares GPUs, select an exclusive pool with nodeSelector.
+global:
+  products:
+    trustguard: true
+  firewall:
+    deploy: true
+
+firewall:
+  firewall:
+    workers:
+      decision-model:
+        enabled: true
+        # nodeSelector:
+        #   accelerator: nvidia-l4-exclusive
+    gateway:
+      decision:
+        enabled: true
+        provider: neuraltrust
+        doubleCheck: true # Set false to use only the decision API.
