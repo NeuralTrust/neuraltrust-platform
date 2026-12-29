@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Render scenarios 64, 64b, 64c. Run through scripts/test-helm-render.sh.
+# Render scenarios 64, 64b, 64c, 64d. Run through scripts/test-helm-render.sh.
 source "$(dirname "$0")/lib.sh"
 suite_full || exit 0
 
@@ -79,3 +79,20 @@ assert_contains "$job" 'name: mirror-pull' "it pulls with the release's pull sec
 assert_contains "$job" 'http://proxy.example.com:3128' "it dials through the release's proxy"
 assert_contains "$job" '[-] --ca-file=/etc/ntctl/ca/ca.crt$' "it trusts the control plane's private CA"
 assert_contains "$job" 'secretName: control-plane-ca' "the CA comes from global.controlPlane.caSecretName"
+
+blue "==> Scenario 64d: the hook sees the support telemetry region, and only when it is on"
+support=(--set global.preflight.enabled=true --set global.deploymentMode=external --set watchdog.enabled=true)
+out="$TMP/preflight-hook-support.yaml"
+render_default "$out" "${support[@]}" \
+  --set global.observability.supportTelemetry.enabled=true \
+  --set global.observability.supportTelemetry.region=eu \
+  --set global.observability.supportTelemetry.enrolment.existingSecret=support-enrolment
+job="$TMP/preflight-hook-support-job.yaml"
+document_named_kind "$out" Job "$JOB" "$job"
+assert_contains "$job" 'config.yaml.supportTelemetry' "on: ntctl reads the region from the watchdog's config"
+assert_contains "$job" 'region: eu' "on: the region is the one in the values"
+assert_not_contains "$job" 'support-enrolment|ENROLMENT_TOKEN' "on: the hook is given nothing about the enrolment token"
+out="$TMP/preflight-hook-support-off.yaml"
+render_default "$out" "${support[@]}"
+document_named_kind "$out" Job "$JOB" "$job"
+assert_not_contains "$job" 'supportTelemetry' "off: nothing about support telemetry reaches the hook"

@@ -42,7 +42,8 @@ with `ntctl preflight` for every example.
 {{- /* Render the sources. */}}
 {{- $docs := list }}
 {{- range $f := list "dataagent/instances.yaml" "platform-secrets.yaml" "shared-platform-secret.yaml"
-      "postgresql/service.yaml" "redis/service.yaml" "otel-collector/configmap.yaml" "otel-collector/deployment.yaml" }}
+      "postgresql/service.yaml" "redis/service.yaml" "otel-collector/configmap.yaml" "otel-collector/deployment.yaml"
+      "watchdog-configmap.yaml" }}
   {{- $docs = concat $docs (regexSplit "(?m)^---\\s*$" (include (printf "neuraltrust-platform/templates/%s" $f) $) -1) }}
 {{- end }}
 {{- $subcharts := dict
@@ -58,7 +59,7 @@ with `ntctl preflight` for every example.
   "clickstack-otel-collector" (list "configmap.yaml" "secrets.yaml" "deployment.yaml")
   "clickstack-ingest-gateway" (list "configmap.yaml" "deployment.yaml")
   "clickhouse" (list "service.yaml")
-  "watchdog" (list "configmap.yaml" "deployment.yaml") }}
+  "watchdog" (list "deployment.yaml") }}
 {{- range $sub, $files := $subcharts }}
   {{- if hasKey $.Subcharts $sub }}
     {{- $ctx := index $.Subcharts $sub }}
@@ -163,8 +164,10 @@ with `ntctl preflight` for every example.
   {{- $release = append $release (dict "apiVersion" $w.apiVersion "kind" $w.kind "metadata" (dict "name" $w.metadata.name) "spec" (dict "template" (dict "spec" $trimmed))) }}
 {{- end }}
 
-{{- /* The ConfigMaps: the settings and addresses the workloads read, and the
-       HTTPS endpoints any collector configuration exports to. */}}
+{{- /* The ConfigMaps: the settings and addresses the workloads read, the
+       HTTPS endpoints any collector configuration exports to, and the
+       watchdog's support telemetry region, from which it derives the
+       NeuralTrust endpoints it dials. */}}
 {{- range $name, $data := $configMaps }}
   {{- $kept := dict }}
   {{- range $k, $v := $data }}
@@ -175,6 +178,12 @@ with `ntctl preflight` for every example.
     {{- else }}
       {{- $endpoints := regexFindAll "(?m)^\\s*endpoint:\\s*[\"']?https://[^\"'\\s]+" (toString (default "" $v)) -1 }}
       {{- if $endpoints }}{{- $_ := set $kept $k (join "\n" $endpoints) }}{{- end }}
+      {{- if contains "supportTelemetry:" (toString (default "" $v)) }}
+        {{- $st := default dict (fromYaml $v).supportTelemetry }}
+        {{- if $st.enabled }}
+          {{- $_ := set $kept (printf "%s.supportTelemetry" $k) (toYaml (dict "supportTelemetry" (pick $st "enabled" "region"))) }}
+        {{- end }}
+      {{- end }}
     {{- end }}
   {{- end }}
   {{- if $kept }}

@@ -245,7 +245,7 @@ global:
     # The ntctl image, from global.imageRegistry when set.
     image:
       repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/ntctl
-      tag: v0.27.2
+      tag: v0.27.4
       pullPolicy: IfNotPresent
     # Seconds the Job may run, image pull included.
     timeout: 180

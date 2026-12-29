@@ -38,9 +38,19 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
     `decision.doubleCheck` to review detector results.
   - A decision call now times out after 8 seconds by default, not 5.
 - **Console `v4.24.0`** (was `v4.23.0`). No values change is needed.
+- **ntctl `v0.27.4`** (was `v0.27.2`), the image of the opt-in preflight hook. On a
+  control plane, the hook no longer fails on addresses that only its data planes dial.
 - **`values.schema.json` now covers the subchart blocks** as well as `global`, so
   editors can complete and describe those keys too. It refuses nothing new, and no
   values change is needed.
+
+### Fixed
+
+- **The preflight hook checks the support telemetry endpoints.** With
+  `global.preflight.enabled` and `global.observability.supportTelemetry.enabled`
+  in external or saas mode, the hook now also dials the NeuralTrust endpoints
+  the watchdog sends health metrics to. Off by default, as before; no values
+  change is needed.
 
 ## [v4.16.0] — 2026-12-28
 
