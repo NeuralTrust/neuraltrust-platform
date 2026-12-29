@@ -37,9 +37,9 @@ dependencies:
   version: 0.1.29
 - name: firewall
   repository: file://./charts/firewall
-  version: 3.0.1
+  version: 3.0.2
 - name: watchdog
   repository: file://./charts/watchdog
   version: 0.3.48
-digest: sha256:7f430d360eba44b644cdb3427fc16f37a4dbc4cc9835717022c92b54b2f054c7
-generated: "2026-12-29T12:07:41.897475+01:00"
+digest: sha256:25e7896a29f96dd9f3a3e4aefde7b38615625620092e47a3d06429f189400e2d
+generated: "2026-12-29T12:13:59.537076+01:00"

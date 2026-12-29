@@ -18,6 +18,9 @@
 {{- $_ := set $settings "URL" $d.url -}}
 {{- $_ := set $settings "AUTH" $d.auth -}}
 {{- $_ := set $settings "CLOUDFLARE_ACCOUNT_ID" $d.cloudflareAccountId -}}
+{{- if eq $d.auth "entra" -}}
+{{- $_ := set $settings "MICROSOFT_ENTRA_SCOPE" $d.microsoftEntraScope -}}
+{{- end -}}
 {{- end -}}
 {{- range $name, $value := $settings -}}
 {{- /* toString preserves false and zero; empty optional fields use app defaults. */ -}}
@@ -40,5 +43,5 @@
 {{/* DECISION_SERVICE_* names the decision block owns. Others (for example
      TRUNCATE_CHARS) stay settable through gateway.extraEnv. */}}
 {{- define "firewall.decision.managedEnv" -}}
-PROVIDER MODEL URL AUTH CLOUDFLARE_ACCOUNT_ID TIMEOUT_S MAX_RETRIES RETRY_BACKOFF_S HEALTH_CACHE_S DOUBLE_CHECK DOUBLE_CHECK_TIMEOUT_S API_KEY
+PROVIDER MODEL URL AUTH CLOUDFLARE_ACCOUNT_ID MICROSOFT_ENTRA_SCOPE TIMEOUT_S MAX_RETRIES RETRY_BACKOFF_S HEALTH_CACHE_S DOUBLE_CHECK DOUBLE_CHECK_TIMEOUT_S API_KEY
 {{- end -}}

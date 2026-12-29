@@ -137,7 +137,7 @@ spec:
         - name: worker
           {{- $wImage := mustMergeOverwrite (deepCopy ($defaults.image | default dict)) ($workerCfg.image | default dict) }}
           {{- $wRepo := $wImage.repository | default "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu" }}
-          {{- $wTag := $wImage.tag | default "v3.1.0" }}
+          {{- $wTag := $wImage.tag | default "v3.1.1" }}
           image: {{ include "firewall.image" (dict "repository" $wRepo "tag" $wTag "global" $.Values.global) | quote }}
           imagePullPolicy: {{ $wImage.pullPolicy | default "IfNotPresent" }}
           {{- /* The firewall image CMD (`python -m src.serve`) dual-binds to 0.0.0.0

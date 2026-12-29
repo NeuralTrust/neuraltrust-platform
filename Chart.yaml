@@ -99,7 +99,7 @@ dependencies:
   # Firewall is part of TrustGuard. Templates follow the TrustGuard product
   # gate in both modes (opt-in in hybrid, opt-out in external).
   - name: firewall
-    version: 3.0.1
+    version: 3.0.2
     repository: file://./charts/firewall
     tags:
       - neuraltrust

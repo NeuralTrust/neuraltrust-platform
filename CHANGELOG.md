@@ -22,7 +22,7 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ### Changed
 
-- **Firewall v3 calls decision models only** (default image `v3.0.0`, was
+- **Firewall v3 calls decision models only** (default image `v3.1.1`, was
   `v2.63.4`). This affects the in-cluster Firewall (`global.firewall.deploy: true`).
   - **Before you upgrade, replace a removed provider.** `azure_foundry`, `vertex`,
     `gemini`, `openai_chat` and `anthropic` called general LLMs and no longer
@@ -31,6 +31,9 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
     needs a decision model deployment and its own endpoint URL. The `project`,
     `location` and `entraScope` keys are gone. See
     [Firewall decision models](docs/firewall-decision.md).
+  - **Microsoft Entra ID** now defaults to `https://cognitiveservices.azure.com/.default`.
+    To keep the previous token scope, set
+    `firewall.firewall.gateway.decision.microsoftEntraScope` to `https://ai.azure.com/.default`.
   - **`POST /v1/decision/checks` is gone.** Use `POST /v1/decision`, or
     `decision.doubleCheck` to review detector results.
   - A decision call now times out after 8 seconds by default, not 5.

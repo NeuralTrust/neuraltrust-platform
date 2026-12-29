@@ -991,6 +991,7 @@ Every other key of this subchart is in [`charts/firewall/values.yaml`](../charts
 | `firewall.firewall.gateway.decision.apiKeyExistingSecret.name` | `""` | Required for hosted API-key auth. Leave empty for neuraltrust or Entra ID. |
 | `firewall.firewall.gateway.decision.apiKeyExistingSecret.key` | `"DECISION_SERVICE_API_KEY"` |  |
 | `firewall.firewall.gateway.decision.cloudflareAccountId` | `""` | Required for cloudflare unless url is supplied. |
+| `firewall.firewall.gateway.decision.microsoftEntraScope` | `""` | Token scope for microsoft with auth=entra. Empty uses the Firewall default (https://cognitiveservices.azure.com/.default). |
 | `firewall.firewall.gateway.decision.timeoutSeconds` | `8` |  |
 | `firewall.firewall.gateway.decision.maxRetries` | `1` |  |
 | `firewall.firewall.gateway.decision.retryBackoffSeconds` | `0.25` |  |

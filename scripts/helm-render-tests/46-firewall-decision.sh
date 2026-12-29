@@ -107,12 +107,15 @@ for provider in typesafe cloudflare openai microsoft google; do
   args=("${DECISION_ARGS[@]}" "${KEY_ARGS[@]}" --set "firewall.firewall.gateway.decision.provider=$provider")
   case "$provider" in
     cloudflare) args+=(--set firewall.firewall.gateway.decision.cloudflareAccountId=account-123) ;;
+    microsoft) args+=(--set firewall.firewall.gateway.decision.microsoftEntraScope=https://ai.azure.com/.default) ;;
   esac
   render_default "$out" "${args[@]}"
   assert_env_value "$out" firewall gateway DECISION_SERVICE_PROVIDER "$provider" "$provider provider renders"
   assert_env_value "$out" firewall gateway DECISION_SERVICE_DOUBLE_CHECK false "$provider can serve decision routes without double checking"
   assert_env_value "$out" firewall gateway DECISION_SERVICE_API_KEY secretKeyRef:decision-key/DECISION_SERVICE_API_KEY \
     "$provider uses the default Secret key"
+  assert_env_value "$out" firewall gateway DECISION_SERVICE_MICROSOFT_ENTRA_SCOPE ABSENT \
+    "$provider API-key auth omits the Entra scope"
 done
 assert_env_value "$TMP/cloudflare.yaml" firewall gateway DECISION_SERVICE_CLOUDFLARE_ACCOUNT_ID account-123 \
   "Cloudflare receives the account ID"
@@ -132,13 +135,19 @@ assert_env_value "$out" firewall gateway AZURE_CLIENT_SECRET secretKeyRef:azure-
   "decision Entra auth receives the client Secret reference"
 assert_not_contains "$out" 'DECISION_SERVICE_(ENTRA_SCOPE|PROJECT|LOCATION)' "no LLM-only settings"
 assert_env_value "$out" firewall gateway DECISION_SERVICE_API_KEY ABSENT "Entra auth has no API-key reference"
+assert_env_value "$out" firewall gateway DECISION_SERVICE_MICROSOFT_ENTRA_SCOPE ABSENT \
+  "an empty scope keeps the Firewall default"
 
 out="$TMP/aks.yaml"
 render_default "$out" "${DECISION_ARGS[@]}" \
   --set firewall.firewall.gateway.decision.provider=microsoft \
   --set firewall.firewall.gateway.decision.auth=entra \
+  --set firewall.firewall.gateway.decision.microsoftEntraScope=https://ai.azure.com/.default \
   --set global.azureIdentity.method=workload-identity \
   --set global.azureIdentity.clientId=client --set global.azureIdentity.applyGlobally=true
+assert_env_value "$out" firewall gateway DECISION_SERVICE_MICROSOFT_ENTRA_SCOPE https://ai.azure.com/.default \
+  "Microsoft Entra auth accepts a custom token scope"
+assert_occurrences "$out" DECISION_SERVICE_MICROSOFT_ENTRA_SCOPE 1 "only the gateway receives the Entra scope"
 document_named_kind "$out" Deployment firewall "$TMP/gateway.yaml"
 assert_contains "$TMP/gateway.yaml" 'azure.workload.identity/use: "true"' "decision Entra auth activates the AKS webhook"
 document_named_kind "$out" ServiceAccount firewall "$TMP/sa.yaml"
@@ -195,6 +204,12 @@ assert_render_fails_with 'remove DECISION_SERVICE_MODEL from gateway.extraEnv' "
   "${DECISION_ARGS[@]}" "${KEY_ARGS[@]}" \
   --set 'firewall.firewall.gateway.extraEnv[0].name=DECISION_SERVICE_MODEL' \
   --set 'firewall.firewall.gateway.extraEnv[0].value=custom-model'
+assert_render_fails_with 'remove DECISION_SERVICE_MICROSOFT_ENTRA_SCOPE from gateway.extraEnv' "duplicate Entra scope fails" \
+  "${DECISION_ARGS[@]}" --set firewall.firewall.gateway.decision.provider=microsoft \
+  --set firewall.firewall.gateway.decision.auth=entra \
+  --set firewall.firewall.gateway.decision.microsoftEntraScope=https://ai.azure.com/.default \
+  --set 'firewall.firewall.gateway.extraEnv[0].name=DECISION_SERVICE_MICROSOFT_ENTRA_SCOPE' \
+  --set 'firewall.firewall.gateway.extraEnv[0].value=https://other.example.test/.default'
 
 # A DECISION_SERVICE_* setting the block does not manage stays in extraEnv.
 out="$TMP/unmanaged.yaml"

@@ -1,6 +1,6 @@
 # Firewall decision models
 
-Firewall v3.0.0 supports the NeuralTrust decision model in your cluster and
+Firewall v3.1.1 supports the NeuralTrust decision model in your cluster and
 six hosted decision providers. Both options require the TrustGuard product
 and `global.firewall.deploy: true`. They affect only the Firewall installed
 by this release. The worker and gateway decision settings are off by default.
@@ -118,8 +118,12 @@ firewall:
 ### Microsoft Entra ID
 
 Set `auth: entra` and omit the API-key Secret. The gateway uses
-`DefaultAzureCredential` with scope `https://ai.azure.com/.default`.
-It can reuse `global.azureIdentity` for a managed identity or a service
+`DefaultAzureCredential`. Firewall v3.1.1 defaults to the token scope
+`https://cognitiveservices.azure.com/.default`. Leave `microsoftEntraScope`
+empty to use the image default. To keep the previous scope, uncomment the
+`microsoftEntraScope` line below.
+
+The gateway can reuse `global.azureIdentity` for a managed identity or a service
 principal. For AKS workload identity, configure the federated credential for
 the release namespace and Firewall ServiceAccount and grant the identity
 the Foundry User role.
@@ -137,6 +141,7 @@ firewall:
         enabled: true
         provider: microsoft
         auth: entra
+        # microsoftEntraScope: https://ai.azure.com/.default
         url: https://your-resource.services.ai.azure.com/providers/microsoft/v1/systemone
         model: Decision-1
 ```
@@ -191,6 +196,7 @@ All paths below are relative to `firewall.firewall.gateway.decision`.
 | `apiKeyExistingSecret.name` | empty | Secret supplying `DECISION_SERVICE_API_KEY` |
 | `apiKeyExistingSecret.key` | `DECISION_SERVICE_API_KEY` | Key in that Secret |
 | `cloudflareAccountId` | empty | `DECISION_SERVICE_CLOUDFLARE_ACCOUNT_ID` |
+| `microsoftEntraScope` | Microsoft Entra ID only, empty uses the image default | `DECISION_SERVICE_MICROSOFT_ENTRA_SCOPE` |
 | `timeoutSeconds` | `8` | `DECISION_SERVICE_TIMEOUT_S` |
 | `maxRetries` | `1` | `DECISION_SERVICE_MAX_RETRIES` |
 | `retryBackoffSeconds` | `0.25` | `DECISION_SERVICE_RETRY_BACKOFF_S` |
