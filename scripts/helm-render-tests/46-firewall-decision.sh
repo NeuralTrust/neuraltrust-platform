@@ -165,6 +165,10 @@ assert_render_fails_with 'DECISION_SERVICE_PROVIDER=azure_foundry was removed' "
   "${FW_ARGS[@]}" "${ENV_PROVIDER[@]}"
 assert_render_fails_with 'DECISION_SERVICE_PROVIDER=vertex was removed' "removed provider in config.extraEnv fails" \
   "${FW_ARGS[@]}" --set firewall.firewall.config.extraEnv.DECISION_SERVICE_PROVIDER=vertex
+for tag in internal-build-42 v3; do
+  assert_render_fails_with 'DECISION_SERVICE_PROVIDER=azure_foundry was removed' "removed provider fails with the gateway tag $tag" \
+    "${FW_ARGS[@]}" "${ENV_PROVIDER[@]}" --set-string "firewall.firewall.gateway.image.tag=$tag"
+done
 render_default "$TMP/pinned.yaml" "${FW_ARGS[@]}" "${ENV_PROVIDER[@]}" --set firewall.firewall.gateway.image.tag=v2.63.4
 assert_env_value "$TMP/pinned.yaml" firewall gateway DECISION_SERVICE_PROVIDER azure_foundry \
   "a gateway pinned to v2 keeps its extraEnv provider"

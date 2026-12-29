@@ -8,9 +8,10 @@
 {{- $providers := list "neuraltrust" "typesafe" "liquid" "cloudflare" "openai" "microsoft" "google" -}}
 {{- $removed := list "azure_foundry" "vertex" "gemini" "openai_chat" "anthropic" -}}
 {{- /* The gateway exits at startup on a removed provider, so refuse one set through
-       extraEnv too. A gateway image pinned to v2 still accepts it. */ -}}
+       extraEnv too. Only a gateway tag that names v2 or older still accepts it;
+       a custom tag says nothing about its version, so it is checked. */ -}}
 {{- $gwTag := .Values.firewall.gateway.image.tag | default "" | toString -}}
-{{- if or (not $gwTag) (regexMatch "^v?([3-9]|[1-9][0-9]+)\\." $gwTag) -}}
+{{- if not (regexMatch "^v?[0-2]([.-]|$)" $gwTag) -}}
   {{- $envProvider := index (default dict .Values.firewall.config.extraEnv) "DECISION_SERVICE_PROVIDER" | default "" -}}
   {{- range .Values.firewall.gateway.extraEnv -}}
     {{- if eq .name "DECISION_SERVICE_PROVIDER" -}}{{- $envProvider = .value | default "" -}}{{- end -}}
