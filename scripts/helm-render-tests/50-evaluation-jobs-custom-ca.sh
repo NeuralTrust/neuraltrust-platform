@@ -24,7 +24,7 @@ assert_env_value "$out50" data-plane-api api K8S_JOB_CUSTOM_CA_SECRET_KEY bundle
   "Jobs read the configured key"
 assert_env_value "$out50" data-plane-api api K8S_JOB_CUSTOM_CA_MOUNT_PATH /etc/ssl/certs/custom-ca.crt \
   "Jobs mount the CA where the API does"
-assert_env_value "$out50" data-plane-api api SSL_CERT_FILE /etc/ssl/certs/custom-ca.crt \
+assert_env_value "$out50" data-plane-api api SSL_CERT_FILE /etc/neuraltrust/ca-bundle/ca-bundle.crt \
   "the API itself still trusts the CA"
 
 out50n="$TMP/scenario-50-jobs-no-ca.yaml"

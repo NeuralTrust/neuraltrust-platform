@@ -335,6 +335,8 @@ Corporate egress proxy for every workload that calls out (SSO, LLM providers, Ne
 
 ### `global.customCaCert`
 
+A CA to trust besides the public roots, for outbound TLS. A Secret in the release namespace that holds it as PEM, under `key`.
+
 | Key | Default | Description |
 |---|---|---|
 | `global.customCaCert.enabled` | `false` |  |

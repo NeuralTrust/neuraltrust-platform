@@ -77,12 +77,28 @@ spec:
       {{- if or (include "neuraltrust-platform.customCaCert.enabled" .) (and .Values.controlPlane .Values.controlPlane.components .Values.controlPlane.components.api .Values.controlPlane.components.api.extraVolumes) }}
       volumes:
       {{- include "neuraltrust-platform.customCaCert.volume" . | nindent 6 }}
+      {{- include "neuraltrust-platform.customCaCert.bundleVolume" . | nindent 6 }}
       {{- with .Values.controlPlane.components.api.extraVolumes }}
       {{- include "neuraltrust-platform.extraVolumes" (dict "items" .) | nindent 6 }}
       {{- end }}
       {{- end }}
-      {{- if include "control-plane.postgresql.deploy" . }}
+      {{- $apiImageRepo := "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/control-plane-api" }}
+      {{- $apiImageTag := "v1.36.0" }}
+      {{- $apiPullPolicy := "IfNotPresent" }}
+      {{- if and .Values.controlPlane .Values.controlPlane.components .Values.controlPlane.components.api .Values.controlPlane.components.api.image }}
+        {{- if .Values.controlPlane.components.api.image.repository }}{{- $apiImageRepo = .Values.controlPlane.components.api.image.repository }}{{- end }}
+        {{- if .Values.controlPlane.components.api.image.tag }}{{- $apiImageTag = .Values.controlPlane.components.api.image.tag }}{{- end }}
+        {{- if .Values.controlPlane.components.api.image.pullPolicy }}{{- $apiPullPolicy = .Values.controlPlane.components.api.image.pullPolicy }}{{- end }}
+      {{- end }}
+      {{- $apiImageRef := include "control-plane.image" (dict "repository" $apiImageRepo "tag" $apiImageTag "global" .Values.global) }}
+      {{- $caBundleInit := include "neuraltrust-platform.customCaCert.bundleInit" (dict "ctx" . "image" $apiImageRef "pullPolicy" $apiPullPolicy) }}
+      {{- if or $caBundleInit (include "control-plane.postgresql.deploy" .) }}
       initContainers:
+      {{- with $caBundleInit }}
+      {{- . | nindent 6 }}
+      {{- end }}
+      {{- end }}
+      {{- if include "control-plane.postgresql.deploy" . }}
       - name: wait-for-postgresql
         {{- $pgWaitImageRepo := "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/postgres" }}
         {{- $pgWaitImageTag := "17.12-alpine" }}
@@ -159,15 +175,7 @@ spec:
       {{- end }}
       containers:
       - name: control-plane-api
-        {{- $apiImageRepo := "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/control-plane-api" }}
-        {{- $apiImageTag := "v1.35.1" }}
-        {{- $apiPullPolicy := "IfNotPresent" }}
-        {{- if and .Values.controlPlane .Values.controlPlane.components .Values.controlPlane.components.api .Values.controlPlane.components.api.image }}
-          {{- if .Values.controlPlane.components.api.image.repository }}{{- $apiImageRepo = .Values.controlPlane.components.api.image.repository }}{{- end }}
-          {{- if .Values.controlPlane.components.api.image.tag }}{{- $apiImageTag = .Values.controlPlane.components.api.image.tag }}{{- end }}
-          {{- if .Values.controlPlane.components.api.image.pullPolicy }}{{- $apiPullPolicy = .Values.controlPlane.components.api.image.pullPolicy }}{{- end }}
-        {{- end }}
-        image: {{ include "control-plane.image" (dict "repository" $apiImageRepo "tag" $apiImageTag "global" .Values.global) | quote }}
+        image: {{ $apiImageRef | quote }}
         imagePullPolicy: {{ $apiPullPolicy }}
         resources:
           {{- if and .Values.controlPlane .Values.controlPlane.components .Values.controlPlane.components.api .Values.controlPlane.components.api.resources }}
@@ -318,6 +326,7 @@ spec:
         {{- if or (include "neuraltrust-platform.customCaCert.enabled" .) (and .Values.controlPlane .Values.controlPlane.components .Values.controlPlane.components.api .Values.controlPlane.components.api.extraVolumeMounts) }}
         volumeMounts:
         {{- include "neuraltrust-platform.customCaCert.volumeMount" . | nindent 8 }}
+        {{- include "neuraltrust-platform.customCaCert.bundleVolumeMount" . | nindent 8 }}
         {{- with .Values.controlPlane.components.api.extraVolumeMounts }}
         {{- include "neuraltrust-platform.extraVolumeMounts" (dict "items" .) | nindent 8 }}
         {{- end }}

@@ -534,6 +534,12 @@ every private-CA knob is something you turn **on**.
 | Closed private PKI, no public egress at all | `caSecretName` + `clickstack.egress.tlsIncludeSystemCaCerts: false` | private CA only |
 | Corporate root / TLS-intercepting proxy | `global.customCaCert.{enabled,secretName,key}` | that bundle + system roots |
 
+The CA is added to the public roots in the other services too. Go and Node do
+that themselves. For the Python ones (data-plane-api, control-plane-api, the
+in-cluster Firewall) a `ca-bundle` init container joins both into one file.
+Evaluation Jobs are the exception: they trust only the Secret, so add to it the CA
+of any publicly signed endpoint they call.
+
 The mixed row is the common one and used to be the broken one: a public edge in
 front of telemetry is publicly signed, so replacing the system pool with the
 chart CA broke exactly that leg while the L4 legs kept working.

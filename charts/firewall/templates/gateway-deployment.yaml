@@ -63,11 +63,16 @@ spec:
       securityContext:
         {{- toYaml .Values.firewall.podSecurityContext | nindent 8 }}
       {{- end }}
+      {{- $gwRepo := .Values.firewall.gateway.image.repository | default "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu" }}
+      {{- $gwTag := .Values.firewall.gateway.image.tag | default "v3.1.1" }}
+      {{- $gwImage := include "firewall.image" (dict "repository" $gwRepo "tag" $gwTag "global" .Values.global) }}
+      {{- with include "neuraltrust-platform.customCaCert.bundleInit" (dict "ctx" . "image" $gwImage "pullPolicy" .Values.firewall.gateway.image.pullPolicy "securityContext" .Values.firewall.securityContext) }}
+      initContainers:
+        {{- . | nindent 8 }}
+      {{- end }}
       containers:
         - name: gateway
-          {{- $gwRepo := .Values.firewall.gateway.image.repository | default "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu" }}
-          {{- $gwTag := .Values.firewall.gateway.image.tag | default "v3.1.1" }}
-          image: {{ include "firewall.image" (dict "repository" $gwRepo "tag" $gwTag "global" .Values.global) | quote }}
+          image: {{ $gwImage | quote }}
           imagePullPolicy: {{ .Values.firewall.gateway.image.pullPolicy | default "IfNotPresent" }}
           {{- /* No args override: the firewall image CMD (`python -m src.serve`)
                  dual-binds to 0.0.0.0 and :: at startup and hardcodes the uvloop /
@@ -163,6 +168,7 @@ spec:
             - name: cache
               mountPath: /root/.cache
             {{- include "neuraltrust-platform.customCaCert.volumeMount" . | nindent 12 }}
+            {{- include "neuraltrust-platform.customCaCert.bundleVolumeMount" . | nindent 12 }}
         {{- with .Values.firewall.gateway.extraVolumeMounts }}
         {{- include "neuraltrust-platform.extraVolumeMounts" (dict "items" .) | nindent 12 }}
         {{- end }}
@@ -172,6 +178,7 @@ spec:
         - name: cache
           emptyDir: {}
         {{- include "neuraltrust-platform.customCaCert.volume" . | nindent 8 }}
+        {{- include "neuraltrust-platform.customCaCert.bundleVolume" . | nindent 8 }}
       {{- with .Values.firewall.gateway.extraVolumes }}
       {{- include "neuraltrust-platform.extraVolumes" (dict "items" .) | nindent 8 }}
       {{- end }}

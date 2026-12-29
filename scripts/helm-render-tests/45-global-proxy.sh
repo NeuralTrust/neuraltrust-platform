@@ -115,7 +115,7 @@ assert_env_value "$out45d" control-plane-app app HTTPS_PROXY "http://app-only.co
 assert_env_value "$out45d" control-plane-app app HTTP_PROXY "http://proxy.corp.example:3128" \
   "control-plane-app: names the operator did not set still come from global.proxy"
 # control-plane-api runs Python: it needs the Python trust variables, not Node's.
-assert_env_value "$out45d" control-plane-api control-plane-api REQUESTS_CA_BUNDLE "/etc/ssl/certs/custom-ca.crt" \
+assert_env_value "$out45d" control-plane-api control-plane-api REQUESTS_CA_BUNDLE "/etc/neuraltrust/ca-bundle/ca-bundle.crt" \
   "control-plane-api: customCaCert sets REQUESTS_CA_BUNDLE (Python)"
 assert_env_value "$out45d" control-plane-api control-plane-api NODE_EXTRA_CA_CERTS ABSENT \
   "control-plane-api: no Node-only CA variable"
