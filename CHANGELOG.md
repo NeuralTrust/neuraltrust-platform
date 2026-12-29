@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.17.0] — 2026-12-29
+
 ### Added
 
 - **The notes printed after an install end with the next steps**: the DNS records
