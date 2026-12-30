@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.18.0] — 2026-12-30
+
 ### Added
 
 - **Optional `shell-risk` Firewall worker**, off by default. It serves the
