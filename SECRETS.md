@@ -160,9 +160,9 @@ plane's own key credentials still come from the Secret named in
 `global.platformSecret.existingSecret.name` and the config-sync
 `existingSecret`; the generator only takes over what the chart would otherwise
 mint while rendering. The Redis rule below applies to dedicated too. A release
-that sets `global.secrets.generator.enabled: false`, as
-`values-dedicated.yaml.example` does today, keeps render-time generation, which
-is safe only when Helm applies it (`lookup` reuses the live values).
+that sets `global.secrets.generator.enabled: false` keeps render-time
+generation, which is safe only when Helm applies it (`lookup` reuses the live
+values).
 
 With it on, the hybrid render reads nothing from the cluster, so two renders of
 the same values are identical and an ArgoCD Application settles `Synced`:
@@ -329,7 +329,7 @@ after first login when possible. Empty defaults leave the feature off.
 |---|---|---|---|
 | `<your-name>` (caller-controlled) | `ONPREM_SUPERADMIN_EMAIL` / `ONPREM_SUPERADMIN_PASSWORD` (override via `emailKey` / `passwordKey`) | Only when `global.superadmin.existingSecret.name` is set | Bootstrap admin for control-plane-app. Chart does not create this Secret. |
 | `control-plane-secrets` | `CONTROL_PLANE_JWT_SECRET` | Auto-generated | JWT for Control Plane API auth |
-| `control-plane-secrets` | `CONTROL_PLANE_TOKEN_SIGNING_KEY` | Only with `global.controlPlaneTokenSigning.enabled` | Dedicated key for control-plane-api tokens that carry `iss`/`aud`/`exp`. Auto-generated, at least 32 bytes, and never equal to `CONTROL_PLANE_JWT_SECRET`. Read here only when `platform-secrets` is out of play. Readers reference it `optional`: without it, every service keeps the legacy token format |
+| `control-plane-secrets` | `CONTROL_PLANE_TOKEN_SIGNING_KEY` | Only when token signing is on ([how it is decided](#control-plane-token-signing)) | Dedicated key for control-plane-api tokens that carry `iss`/`aud`/`exp`. Auto-generated, at least 32 bytes, and never equal to `CONTROL_PLANE_JWT_SECRET`. Read here only when `platform-secrets` is out of play. Readers reference it `optional`: without it, every service keeps the legacy token format |
 | `control-plane-secrets` | `FIREWALL_JWT_SECRET` | No | JWT for firewall service |
 | `control-plane-secrets` | `FIREWALL_API_URL` | No | Firewall base URL for the app. Written only when `controlPlane.secrets.firewallApiUrl` is set (a value already in the live Secret is kept); the chart does not derive it |
 | `control-plane-secrets` | `OPENAI_API_KEY` | No | OpenAI API key; written only when `controlPlane.secrets.openaiApiKey` is set (a value already in the live Secret is kept) |
@@ -733,7 +733,7 @@ here is deliberate.
 | External, self-hosted observability (+ `values-observability-self-hosted.yaml.example`) | as External |
 | External, managed datastores (`values-managed-datastores.yaml.example`) | none: that example sets `autoGenerateSecrets: false`, so you create them |
 | Central control plane (`deploymentMode: saas`) | `agentgateway-configsync-tls`, `databridge-southbound-tls`, `neuraltrust-ingress-tls`, `platform-secrets`, `postgresql-secrets`, `trustguard-configsync-tls` |
-| Dedicated TrustGate (`values-dedicated.yaml.example`) | `agentgateway-secrets`, `redis-secrets` |
+| Dedicated TrustGate (`values-dedicated.yaml.example`) | `platform-secrets`, `redis-secrets` |
 
 ## Full secret catalog
 
@@ -1063,7 +1063,7 @@ Resolution order per key: `global.platformSecret.values` → live `platform-secr
 | `JWT_SECRET` | `firewall-secrets` / `JWT_SECRET` | generated | when this release deploys the firewall. An external firewall's key comes from `global.firewall.existingSecret` |
 | `DATA_PLANE_JWT_SECRET` | `data-plane-jwt-secret` / `DATA_PLANE_JWT_SECRET` | generated | external, data plane |
 | `CONTROL_PLANE_JWT_SECRET` | `control-plane-secrets` / `CONTROL_PLANE_JWT_SECRET` | generated | external |
-| `CONTROL_PLANE_TOKEN_SIGNING_KEY` | `control-plane-secrets` / `CONTROL_PLANE_TOKEN_SIGNING_KEY` | generated | external, when `global.controlPlaneTokenSigning.enabled` is on |
+| `CONTROL_PLANE_TOKEN_SIGNING_KEY` | `control-plane-secrets` / `CONTROL_PLANE_TOKEN_SIGNING_KEY` | generated | external, when [token signing](#control-plane-token-signing) is on |
 | `AUTH_SECRET` | `control-plane-secrets` / `AUTH_SECRET` | generated | external |
 | `AUTH_JWT_HS256_SECRET` | `datacore-secrets` / `AUTH_JWT_HS256_SECRET` | generated | external |
 | `AUTH_JWT_SECRET` | `alertengine-secrets` / `AUTH_JWT_SECRET` | generated | external |
@@ -1116,6 +1116,33 @@ That carry-over only covers keys that still have a registry row: the check runs
 inside the loop over the registry, so a key whose row is removed is no longer
 visited and disappears from the Secret on the next upgrade. Retiring a row is
 therefore a deliberate decision to delete the key, not a way to leave it behind.
+
+### Control-plane token signing
+
+`CONTROL_PLANE_TOKEN_SIGNING_KEY` signs the tokens the app and the watchdog's
+usage export send to control-plane-api, with `iss`, `aud` and a short `exp`. It
+applies to external and saas installs. `global.controlPlaneTokenSigning.enabled`
+decides whether the install uses it:
+
+| Value | Result |
+|---|---|
+| `auto` (default) | On for a new install. A `helm upgrade` leaves the release as it is: on if the live Secret already holds the key, off if it does not. `helm template`, which Argo CD runs, always renders a new install, so there it is on |
+| `true` | On, for upgrades too |
+| `false` | Off. Every service keeps the older token format, which control-plane-api still accepts |
+
+**Turning it on for an existing install.** Set
+`global.controlPlaneTokenSigning.enabled: true` and run `helm upgrade`. The chart
+creates the key, and control-plane-api, the app and the watchdog (when usage
+export is on) restart with it. While they restart, a control-plane-api pod that
+does not have the key yet can refuse a call from an app pod that does, so choose a
+quiet moment. Afterwards you can remove the setting: `auto` keeps it on. Under
+Argo CD this happens on the first sync with this chart version, unless you set
+`false`.
+
+It needs control-plane-api v1.31.10 or later. If you pin an older image, set
+`false`. If you create your own Secrets, add the key (32 characters or more,
+different from `CONTROL_PLANE_JWT_SECRET`). Without it, every service keeps the
+older token format.
 
 ### MCP OAuth (`global.mcpOAuth`)
 

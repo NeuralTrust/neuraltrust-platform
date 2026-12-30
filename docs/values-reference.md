@@ -169,11 +169,11 @@ Shared platform Secret (`platform-secrets`) — one home for every cross-service
 
 ### `global.controlPlaneTokenSigning`
 
-Dedicated signing key for control-plane-api tokens (CONTROL_PLANE_TOKEN_SIGNING_KEY), separate from CONTROL_PLANE_JWT_SECRET. When on, control-plane-api also verifies tokens signed with it, which must carry iss, aud and exp. The app, and the watchdog's usage export, sign their tokens with it. Legacy tokens keep working, because control-plane-api still accepts them. Turn it on only when the control-plane-api image verifies these tokens: once the app has the key, it stops signing with CONTROL_PLANE_JWT_SECRET, and an older control-plane-api rejects what it signs. Older app and watchdog images ignore the key.<br>External mode only: in hybrid, control-plane-api runs elsewhere, so a key generated here would match nothing. Point the watchdog at the hosted key with watchdog.usageExport.controlPlaneTokenSigningKey instead.
+Dedicated signing key for control-plane-api tokens (CONTROL_PLANE_TOKEN_SIGNING_KEY), separate from CONTROL_PLANE_JWT_SECRET. When on, control-plane-api also verifies tokens signed with it, which must carry iss, aud and exp. The app, and the watchdog's usage export, sign their tokens with it. Legacy tokens keep working, because control-plane-api still accepts them. Do not use it with a control-plane-api older than v1.31.10: once the app has the key, it stops signing with CONTROL_PLANE_JWT_SECRET, and an older control-plane-api rejects what it signs. Older app and watchdog images ignore the key.<br>External mode only: in hybrid, control-plane-api runs elsewhere, so a key generated here would match nothing. Point the watchdog at the hosted key with watchdog.usageExport.controlPlaneTokenSigningKey instead.
 
 | Key | Default | Description |
 |---|---|---|
-| `global.controlPlaneTokenSigning.enabled` | `false` |  |
+| `global.controlPlaneTokenSigning.enabled` | `"auto"` | auto: on for a new install and for `helm template` (Argo CD); a `helm upgrade` keeps what the release has. true: on. false: off.<br>Accepts `"auto"`, `true`, `false`. |
 | `global.controlPlaneTokenSigning.allowedIssuers` | `"app,watchdog"` | Values control-plane-api accepts in `iss` (comma-separated). |
 
 ### `global.mcpOAuth`
@@ -1055,6 +1055,11 @@ Every other key of this subchart is in [`charts/firewall/values.yaml`](../charts
 | `firewall.firewall.workers.prompt-jailbreak.module` | `"src.workers.prompt_jailbreak.app:app"` |  |
 | `firewall.firewall.workers.prompt-jailbreak.extraEnv` | `[]` |  |
 | `firewall.firewall.workers.prompt-jailbreak.extraEnvFrom` | `[]` |  |
+| `firewall.firewall.workers.shell-risk` | | Optional. Scores how risky a shell command is, at the gateway's /v1/shell-risk. TrustGuard does not call it, so no guard needs it. |
+| `firewall.firewall.workers.shell-risk.enabled` | `false` |  |
+| `firewall.firewall.workers.shell-risk.module` | `"src.workers.shell_risk.app:app"` |  |
+| `firewall.firewall.workers.shell-risk.extraEnv` | `[]` |  |
+| `firewall.firewall.workers.shell-risk.extraEnvFrom` | `[]` |  |
 | `firewall.firewall.redis` | | Recommended Redis cache for model scores; see charts/firewall/values.yaml. |
 | `firewall.firewall.redis.enabled` | `true` |  |
 | `firewall.firewall.redis.db` | `"0"` | Keys are prefixed "fw:", so sharing db 0 with the other services is safe. |

@@ -153,6 +153,26 @@ assert_contains "$out10b2" 'src.workers.multiturn_guard.app:app' \
   "firewall workers: multiturn-guard module arg"
 assert_contains "$out10b2" 'MULTITURN_GUARD_WORKER_URL: "http://multiturn-guard-worker:80"' \
   "firewall workers: multiturn-guard worker URL in ConfigMap"
+# shell-risk is optional: the gateway reports it disabled while its URL is unset.
+assert_not_contains "$out10b2" 'shell-risk-worker|SHELL_RISK_WORKER_URL' \
+  "firewall workers: no shell-risk by default"
+out10b2s="$TMP/scenario-firewall-shell-risk.yaml"
+render_default "$out10b2s" --set global.firewall.deploy=true --set firewall.firewall.workers.shell-risk.enabled=true
+document_named_kind "$out10b2s" Deployment shell-risk-worker "$TMP/shell-risk.yaml"
+assert_contains "$TMP/shell-risk.yaml" 'src.workers.shell_risk.app:app' \
+  "firewall workers: shell-risk module arg"
+assert_contains "$TMP/shell-risk.yaml" '^  replicas: 1$' \
+  "firewall workers: shell-risk runs one replica"
+document_named_kind "$out10b2s" Deployment toxicity-worker "$TMP/toxicity.yaml"
+if [ "$(grep -E '^ +image:' "$TMP/shell-risk.yaml")" != "$(grep -E '^ +image:' "$TMP/toxicity.yaml")" ]; then
+  red "FAIL: firewall workers: shell-risk runs another image than the other workers"
+  exit 1
+fi
+green "ok  - firewall workers: shell-risk runs the shared worker image"
+document_named_kind "$out10b2s" Service shell-risk-worker "$TMP/shell-risk-svc.yaml"
+assert_contains "$TMP/shell-risk-svc.yaml" 'name: shell-risk-worker' "firewall workers: shell-risk Service"
+assert_contains "$out10b2s" 'SHELL_RISK_WORKER_URL: "http://shell-risk-worker:80"' \
+  "firewall workers: shell-risk worker URL in ConfigMap"
 
 blue "==> Scenario 10b3: TrustGate complexity scoring wiring"
 out10b3="$TMP/scenario-firewall-complexity-wiring.yaml"

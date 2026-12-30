@@ -40,9 +40,6 @@ global:
     host: "<redis-host>"
   clickstack:
     endpoint: "http://<collector-service>.<collector-namespace>.svc.cluster.local:4318"
-  secrets:
-    generator:
-      enabled: false
   ingress:
     provider: gateway-api
     gatewayApi:

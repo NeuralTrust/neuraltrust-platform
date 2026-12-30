@@ -5,7 +5,7 @@ firewall:
     replicas: 2
     image:
       repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu
-      tag: v3.1.1
+      tag: v3.2.0
       pullPolicy: IfNotPresent
     resources:
       limits:
@@ -67,7 +67,7 @@ firewall:
     image:
       repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu
       # Keep in lockstep with gateway.image.tag.
-      tag: v3.1.1
+      tag: v3.2.0
       pullPolicy: IfNotPresent
     replicas: 1
     # CPU-worker default: one HF transformer (~86M-class) per pod via ONNX.
@@ -279,6 +279,15 @@ firewall:
         limits:
           cpu: "2"
           memory: 5Gi
+      extraEnv: []
+      extraEnvFrom: []
+    # Optional. Serves the gateway's /v1/shell-risk, which scores how risky a shell
+    # command is. TrustGuard does not call it, so no guard needs it. While it is off
+    # the gateway answers 503 there and stays healthy. Needs Firewall v3.2.0 or
+    # later; its model is in the same image as the other workers'.
+    shell-risk:
+      enabled: false
+      module: src.workers.shell_risk.app:app
       extraEnv: []
       extraEnvFrom: []
   # --- Redis cache ---

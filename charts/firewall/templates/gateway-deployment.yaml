@@ -64,7 +64,7 @@ spec:
         {{- toYaml .Values.firewall.podSecurityContext | nindent 8 }}
       {{- end }}
       {{- $gwRepo := .Values.firewall.gateway.image.repository | default "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu" }}
-      {{- $gwTag := .Values.firewall.gateway.image.tag | default "v3.1.1" }}
+      {{- $gwTag := .Values.firewall.gateway.image.tag | default "v3.2.0" }}
       {{- $gwImage := include "firewall.image" (dict "repository" $gwRepo "tag" $gwTag "global" .Values.global) }}
       {{- with include "neuraltrust-platform.customCaCert.bundleInit" (dict "ctx" . "image" $gwImage "pullPolicy" .Values.firewall.gateway.image.pullPolicy "securityContext" .Values.firewall.securityContext) }}
       initContainers:

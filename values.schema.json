@@ -181,9 +181,9 @@
           }
         },
         "controlPlaneTokenSigning": {
-          "description": "Dedicated signing key for control-plane-api tokens (CONTROL_PLANE_TOKEN_SIGNING_KEY),\nseparate from CONTROL_PLANE_JWT_SECRET. When on, control-plane-api also\nverifies tokens signed with it, which must carry iss, aud and exp. The app,\nand the watchdog's usage export, sign their tokens with it. Legacy tokens\nkeep working, because control-plane-api still accepts them.\nTurn it on only when the control-plane-api image verifies these tokens:\nonce the app has the key, it stops signing with CONTROL_PLANE_JWT_SECRET,\nand an older control-plane-api rejects what it signs. Older app and\nwatchdog images ignore the key.\nExternal mode only: in hybrid, control-plane-api runs elsewhere, so a key\ngenerated here would match nothing. Point the watchdog at the hosted key\nwith watchdog.usageExport.controlPlaneTokenSigningKey instead.",
+          "description": "Dedicated signing key for control-plane-api tokens (CONTROL_PLANE_TOKEN_SIGNING_KEY),\nseparate from CONTROL_PLANE_JWT_SECRET. When on, control-plane-api also\nverifies tokens signed with it, which must carry iss, aud and exp. The app,\nand the watchdog's usage export, sign their tokens with it. Legacy tokens\nkeep working, because control-plane-api still accepts them.\nDo not use it with a control-plane-api older than v1.31.10:\nonce the app has the key, it stops signing with CONTROL_PLANE_JWT_SECRET,\nand an older control-plane-api rejects what it signs. Older app and\nwatchdog images ignore the key.\nExternal mode only: in hybrid, control-plane-api runs elsewhere, so a key\ngenerated here would match nothing. Point the watchdog at the hosted key\nwith watchdog.usageExport.controlPlaneTokenSigningKey instead.",
           "properties": {
-            "enabled": {"default":false},
+            "enabled": {"description":"auto: on for a new install and for `helm template` (Argo CD); a\n`helm upgrade` keeps what the release has. true: on. false: off.","default":"auto","examples":["auto",true,false]},
             "allowedIssuers": {"description":"Values control-plane-api accepts in `iss` (comma-separated).","default":"app,watchdog"}
           }
         },
@@ -1790,6 +1790,15 @@
                   "properties": {
                     "enabled": {"default":true},
                     "module": {"default":"src.workers.prompt_jailbreak.app:app"},
+                    "extraEnv": {"default":[]},
+                    "extraEnvFrom": {"default":[]}
+                  }
+                },
+                "shell-risk": {
+                  "description": "Optional. Scores how risky a shell command is, at the gateway's /v1/shell-risk.\nTrustGuard does not call it, so no guard needs it.",
+                  "properties": {
+                    "enabled": {"default":false},
+                    "module": {"default":"src.workers.shell_risk.app:app"},
                     "extraEnv": {"default":[]},
                     "extraEnvFrom": {"default":[]}
                   }
