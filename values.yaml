@@ -1101,7 +1101,7 @@ control-plane-app:
         replicas: 2
         image:
           repository: "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/app"
-          tag: "v4.24.0"
+          tag: "v4.29.0"
           pullPolicy: IfNotPresent
         config:
           nodeEnv: production

@@ -33,7 +33,7 @@ dependencies:
       - v2
   # Control-plane App/UI — external only.
   - name: control-plane-app
-    version: 0.1.98
+    version: 0.1.99
     repository: file://./charts/control-plane-app
     tags:
       - neuraltrust
