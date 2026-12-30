@@ -4366,7 +4366,98 @@ Custom corporate CA certificate trust helpers.
 {{- end }}
 {{- end }}
 
+{{/*
+One file with the image's public roots plus the custom CA, for Python.
+
+Go also reads the /etc/ssl/certs directory and Node adds NODE_EXTRA_CA_CERTS to
+its own roots, so both trust public certificates next to the custom CA. Python's
+requests and httpx trust only the file REQUESTS_CA_BUNDLE / SSL_CERT_FILE name:
+pointed at the custom CA alone, they refuse every publicly signed endpoint (an
+LLM provider, the hosted firewall). An init container that runs the pod's own
+image joins the two files into an emptyDir, so it adds nothing to a registry
+mirror.
+
+A pod with a Python container that takes customCaCert.env renders all three:
+bundleInit before any init container that uses the file, bundleVolume in its
+volumes, and bundleVolumeMount in each such container.
+*/}}
+{{- define "neuraltrust-platform.customCaCert.bundlePath" -}}
+/etc/neuraltrust/ca-bundle/ca-bundle.crt
+{{- end }}
+
+{{- define "neuraltrust-platform.customCaCert.bundleVolume" -}}
+{{- if include "neuraltrust-platform.customCaCert.enabled" . }}
+- name: ca-bundle
+  emptyDir: {}
+{{- end }}
+{{- end }}
+
+{{- define "neuraltrust-platform.customCaCert.bundleVolumeMount" -}}
+{{- if include "neuraltrust-platform.customCaCert.enabled" . }}
+- name: ca-bundle
+  mountPath: {{ include "neuraltrust-platform.customCaCert.bundlePath" . | dir | quote }}
+  readOnly: true
+{{- end }}
+{{- end }}
+
+{{/*
+  ctx              the subchart context
+  image            the pod's own image, resolved
+  pullPolicy       its pull policy
+  securityContext  the main container's, when it fixes a user; the hardened
+                   fields below win over it
+
+Usage:
+  {{- with include "neuraltrust-platform.customCaCert.bundleInit" (dict "ctx" . "image" $image "pullPolicy" $pull) }}
+  {{- . | nindent 6 }}
+  {{- end }}
+*/}}
+{{- define "neuraltrust-platform.customCaCert.bundleInit" -}}
+{{- if include "neuraltrust-platform.customCaCert.enabled" .ctx -}}
+{{- $hardened := dict "allowPrivilegeEscalation" false "readOnlyRootFilesystem" true "capabilities" (dict "drop" (list "ALL")) -}}
+- name: ca-bundle
+  image: {{ .image | quote }}
+  imagePullPolicy: {{ .pullPolicy | default "IfNotPresent" }}
+  command:
+    - /bin/sh
+    - -c
+    - |
+      set -eu
+      CUSTOM={{ include "neuraltrust-platform.customCaCert.path" .ctx | quote }}
+      BUNDLE={{ include "neuraltrust-platform.customCaCert.bundlePath" .ctx | quote }}
+      SYSTEM=""
+      for f in /etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/cert.pem; do
+        if [ -s "$f" ]; then SYSTEM="$f"; break; fi
+      done
+      : > "$BUNDLE"
+      if [ -n "$SYSTEM" ]; then
+        cat "$SYSTEM" >> "$BUNDLE"
+        # A PEM file may end without a newline, which would join two markers.
+        echo >> "$BUNDLE"
+      else
+        echo "this image has no system CA bundle: only the custom CA is trusted" >&2
+      fi
+      cat "$CUSTOM" >> "$BUNDLE"
+      echo "wrote $(grep -c 'BEGIN CERTIFICATE' "$BUNDLE") certificates to $BUNDLE"
+  securityContext:
+    {{- toYaml (mustMergeOverwrite (deepCopy (default dict .securityContext)) $hardened) | nindent 4 }}
+  resources:
+    requests:
+      cpu: 10m
+      memory: 16Mi
+    limits:
+      cpu: 100m
+      memory: 64Mi
+  volumeMounts:
+    {{- include "neuraltrust-platform.customCaCert.volumeMount" .ctx | nindent 4 }}
+    - name: ca-bundle
+      mountPath: {{ include "neuraltrust-platform.customCaCert.bundlePath" .ctx | dir | quote }}
+{{- end -}}
+{{- end }}
+
 {{- /* Usage: (dict "runtime" "go|python|node" "ctx" . ["skip" <extraEnv list>]).
+       "python" points at the joined bundle, so the pod must also render
+       customCaCert.bundleInit, bundleVolume and bundleVolumeMount.
        A name the operator already sets in the container's extraEnv is skipped:
        a duplicate `name:` in one env list fails `helm upgrade`. */ -}}
 {{- define "neuraltrust-platform.customCaCert.env" -}}
@@ -4379,6 +4470,7 @@ Custom corporate CA certificate trust helpers.
 {{- $names := list "SSL_CERT_FILE" }}
 {{- if eq $runtime "node" }}{{- $names = list "NODE_EXTRA_CA_CERTS" }}
 {{- else if eq $runtime "python" }}{{- $names = list "REQUESTS_CA_BUNDLE" "SSL_CERT_FILE" }}
+{{- $path = include "neuraltrust-platform.customCaCert.bundlePath" $ctx }}
 {{- end }}
 {{- range $names }}
 {{- if not (has . $skip) }}
@@ -5769,6 +5861,89 @@ Usage:
     readOnlyRootFilesystem: true
     capabilities:
       drop: ["ALL"]
+{{- end -}}
+{{- end -}}
+
+{{/*
+Init container that waits for the chart's own Redis before a client that exits
+when it cannot reach it. TrustGuard does: on a fresh install it otherwise
+restarts until the Redis pod is ready.
+
+Renders only when this release runs Redis (global.redis.deploy) and the client
+points at it: no global.redis.host or existingSecret, and no per-service host
+other than the in-cluster Service. A Redis you run renders nothing, so those
+installs are unchanged.
+
+Runs the client's own image, which must have bash and timeout, so a registry
+mirror needs nothing extra. It sends PING rather than only opening the port, and
+takes a NOAUTH reply as up. Bounded at ~5 minutes so a Redis that never comes up
+fails with a readable message instead of hanging the rollout.
+
+  ctx         the subchart context
+  redis       the client's own redis block
+  image       the client's image, resolved
+  pullPolicy  its pull policy
+  skip        the client's extraEnv: a REDIS_HOST there points elsewhere
+
+Usage:
+  {{- with include "neuraltrust-platform.redis.waitInit" (dict "ctx" . "redis" .Values.redis "image" $img "pullPolicy" .Values.image.pullPolicy "skip" .Values.dataPlane.extraEnv) }}
+  {{- . | nindent 6 }}
+  {{- end }}
+*/}}
+{{- define "neuraltrust-platform.redis.waitInit" -}}
+{{- $ctx := .ctx -}}
+{{- $global := default dict (default dict $ctx.Values.global).redis -}}
+{{- $local := default dict .redis -}}
+{{- $service := "redis" -}}
+{{- $globalHost := $global.host | default "" | toString | trim -}}
+{{- $localHost := $local.host | default "" | toString | trim -}}
+{{- $overridden := false -}}
+{{- range (default list .skip) }}{{- if eq (.name | default "") "REDIS_HOST" }}{{- $overridden = true }}{{- end }}{{- end -}}
+{{- if and
+  (ne (include "neuraltrust-platform.redis.external" $ctx) "true")
+  (or (not $globalHost) (eq $globalHost $service))
+  (or (not $localHost) (eq $localHost $service))
+  (not (default dict $global.existingSecret).name)
+  (not $local.iamAuth)
+  (not $overridden)
+-}}
+{{- $port := include "neuraltrust-platform.redis.port" (dict "ctx" $ctx "port" $local.port) -}}
+{{- if eq (include "neuraltrust-platform.isHybrid" $ctx) "true" -}}
+{{- $port = include "neuraltrust-platform.v2.hybridRedis.port" $ctx -}}
+{{- end -}}
+- name: wait-for-redis
+  image: {{ .image | quote }}
+  imagePullPolicy: {{ .pullPolicy | default "IfNotPresent" }}
+  command:
+    - /bin/bash
+    - -c
+    - |
+      export HOST={{ $service | quote }}
+      export PORT={{ $port | toString | quote }}
+      ATTEMPTS=60
+      i=0
+      until timeout 2 bash -c 'exec 3<>"/dev/tcp/${HOST}/${PORT}" && printf "PING\r\n" >&3 && read -r reply <&3 && [[ "$reply" == +PONG* || "$reply" == -NOAUTH* ]]' 2>/dev/null; do
+        i=$((i+1))
+        if [ "$i" -ge "$ATTEMPTS" ]; then
+          echo "Redis at ${HOST}:${PORT} still not ready after $((ATTEMPTS*5))s; giving up so the failure is visible rather than hanging." >&2
+          exit 1
+        fi
+        echo "waiting for Redis at ${HOST}:${PORT} (${i}/${ATTEMPTS})"
+        sleep 5
+      done
+      echo "Redis at ${HOST}:${PORT} is answering"
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: ["ALL"]
+  resources:
+    requests:
+      cpu: 10m
+      memory: 16Mi
+    limits:
+      cpu: 100m
+      memory: 64Mi
 {{- end -}}
 {{- end -}}
 

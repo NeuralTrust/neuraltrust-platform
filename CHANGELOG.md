@@ -4,6 +4,20 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Fixed
+
+- **A custom CA no longer replaces the public roots in the Python services.** With
+  `global.controlPlane.caSecretName` or `global.customCaCert`, data-plane-api,
+  control-plane-api and the in-cluster Firewall trusted only that CA for most of
+  their HTTPS calls, so they refused publicly signed endpoints such as an LLM
+  provider or the hosted Firewall. A small `ca-bundle` init container, which runs
+  the pod's own image, now joins the public roots and your CA. No values change is
+  needed; these pods restart once on upgrade. Evaluation Jobs still trust only
+  your CA: if they call a publicly signed endpoint, add its CA to the Secret.
+- **TrustGuard no longer restarts on a fresh install while Redis starts.** When the
+  chart runs Redis, a `wait-for-redis` init container, which runs the TrustGuard
+  image, waits until it answers. Installs with their own Redis are unchanged.
+
 ## [v4.17.0] — 2026-12-29
 
 ### Added

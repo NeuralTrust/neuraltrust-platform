@@ -56,6 +56,10 @@ spec:
       {{- end }}
       {{- include "neuraltrust-platform.customCaCert.volume" . | nindent 6 }}
       {{- include "neuraltrust-platform.redis.caVolume" . | nindent 6 }}
+      {{- with include "neuraltrust-platform.redis.waitInit" (dict "ctx" . "redis" .Values.redis "image" $img "pullPolicy" .Values.image.pullPolicy "skip" .Values.dataPlane.extraEnv) }}
+      initContainers:
+      {{- . | nindent 6 }}
+      {{- end }}
       containers:
       - name: data-plane
         image: {{ $img | quote }}

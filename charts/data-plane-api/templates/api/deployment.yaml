@@ -28,7 +28,7 @@
 {{- $api := default dict .Values.dataPlane.components.api }}
 {{- $apiImage := default dict $api.image }}
 {{- $apiRepo := $apiImage.repository | default "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/data-plane-api" }}
-{{- $apiTag := $apiImage.tag | default "v2.1.1" }}
+{{- $apiTag := $apiImage.tag | default "v2.2.0" }}
 {{- $apiPull := $apiImage.pullPolicy | default "IfNotPresent" }}
 {{- /* The ClickHouse DDL ships inside the data-plane-api image, so it always matches
        the application version that reads it. Setting clickhouse.configmap.name opts
@@ -97,8 +97,12 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       {{- end }}
-      {{- if or $renderChInit $renderPgInit }}
+      {{- $caBundleInit := include "neuraltrust-platform.customCaCert.bundleInit" (dict "ctx" . "image" (include "data-plane.image" (dict "repository" $apiRepo "tag" $apiTag "global" .Values.global)) "pullPolicy" $apiPull) }}
+      {{- if or $caBundleInit $renderChInit $renderPgInit }}
       initContainers:
+        {{- with $caBundleInit }}
+        {{- . | nindent 8 }}
+        {{- end }}
         {{- if $chInitFromImage }}
         - name: copy-migration-sql
           image: {{ include "data-plane.image" (dict "repository" $apiRepo "tag" $apiTag "global" .Values.global) | quote }}
@@ -386,6 +390,7 @@ spec:
           - name: tmp
             mountPath: /tmp
           {{- include "neuraltrust-platform.customCaCert.volumeMount" . | nindent 10 }}
+          {{- include "neuraltrust-platform.customCaCert.bundleVolumeMount" . | nindent 10 }}
           {{- with $api.extraVolumeMounts }}
           {{- include "neuraltrust-platform.extraVolumeMounts" (dict "items" .) | nindent 10 }}
           {{- end }}
@@ -594,6 +599,7 @@ spec:
           - name: tmp
             mountPath: /tmp
           {{- include "neuraltrust-platform.customCaCert.volumeMount" . | nindent 10 }}
+          {{- include "neuraltrust-platform.customCaCert.bundleVolumeMount" . | nindent 10 }}
           {{- include "neuraltrust-platform.redis.caVolumeMount" . | nindent 10 }}
         {{- with .Values.dataPlane.components.api.extraVolumeMounts }}
         {{- include "neuraltrust-platform.extraVolumeMounts" (dict "items" .) | nindent 10 }}
@@ -651,6 +657,7 @@ spec:
       - name: tmp
         emptyDir: {}
       {{- include "neuraltrust-platform.customCaCert.volume" . | nindent 6 }}
+      {{- include "neuraltrust-platform.customCaCert.bundleVolume" . | nindent 6 }}
       {{- include "neuraltrust-platform.redis.caVolume" . | nindent 6 }}
       {{- with .Values.dataPlane.components.api.extraVolumes }}
       {{- include "neuraltrust-platform.extraVolumes" (dict "items" .) | nindent 6 }}

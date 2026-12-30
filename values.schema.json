@@ -409,6 +409,7 @@
           }
         },
         "customCaCert": {
+          "description": "A CA to trust besides the public roots, for outbound TLS. A Secret in the\nrelease namespace that holds it as PEM, under `key`.",
           "properties": {
             "enabled": {"default":false},
             "secretName": {"default":""},

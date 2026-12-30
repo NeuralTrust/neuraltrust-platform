@@ -245,7 +245,7 @@ global:
     # The ntctl image, from global.imageRegistry when set.
     image:
       repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/ntctl
-      tag: v0.27.4
+      tag: v0.27.5
       pullPolicy: IfNotPresent
     # Seconds the Job may run, image pull included.
     timeout: 180
@@ -630,6 +630,8 @@ global:
     httpProxy: "" # e.g. http://proxy.corp.example:8080
     httpsProxy: ""
     noProxy: "localhost,127.0.0.1,::1,.cluster.local,.svc"
+  # A CA to trust besides the public roots, for outbound TLS. A Secret in the
+  # release namespace that holds it as PEM, under `key`.
   customCaCert:
     enabled: false
     secretName: ""
@@ -1036,7 +1038,7 @@ control-plane-api:
         replicas: 2
         image:
           repository: "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/control-plane-api"
-          tag: "v1.35.1"
+          tag: "v1.36.0"
           pullPolicy: IfNotPresent
         config:
           controlPlaneApiUrl: ""
@@ -1099,7 +1101,7 @@ control-plane-app:
         replicas: 2
         image:
           repository: "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/app"
-          tag: "v4.24.0"
+          tag: "v4.29.0"
           pullPolicy: IfNotPresent
         config:
           nodeEnv: production
@@ -1206,7 +1208,7 @@ agentgateway:
 # TrustGuard: control-plane + data-plane (/v1/evaluate).
 trustguard:
   image:
-    tag: "v1.20.0"
+    tag: "v1.21.0"
   # Empty host/port/sslMode/username/tls inherit from global.postgresql /
   # global.redis, then fall back to the in-cluster Services.
   # @schema {"properties": {"iamAuth": {"description": "Token login for this service. Unset follows global.postgresql.authMode.", "examples": [true, false]}}}
@@ -1446,7 +1448,7 @@ data-plane-api:
               resources: {}
         image:
           repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/data-plane-api
-          tag: v2.1.1
+          tag: v2.2.0
           pullPolicy: IfNotPresent
         accessMode: ReadWriteOnce
         storage: 10Gi

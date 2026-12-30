@@ -133,12 +133,17 @@ spec:
       securityContext:
         {{- toYaml $.Values.firewall.podSecurityContext | nindent 8 }}
       {{- end }}
+      {{- $wImage := mustMergeOverwrite (deepCopy ($defaults.image | default dict)) ($workerCfg.image | default dict) }}
+      {{- $wRepo := $wImage.repository | default "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu" }}
+      {{- $wTag := $wImage.tag | default "v3.1.1" }}
+      {{- $wImageRef := include "firewall.image" (dict "repository" $wRepo "tag" $wTag "global" $.Values.global) }}
+      {{- with include "neuraltrust-platform.customCaCert.bundleInit" (dict "ctx" $ "image" $wImageRef "pullPolicy" $wImage.pullPolicy "securityContext" ($workerCfg.securityContext | default $.Values.firewall.securityContext)) }}
+      initContainers:
+        {{- . | nindent 8 }}
+      {{- end }}
       containers:
         - name: worker
-          {{- $wImage := mustMergeOverwrite (deepCopy ($defaults.image | default dict)) ($workerCfg.image | default dict) }}
-          {{- $wRepo := $wImage.repository | default "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu" }}
-          {{- $wTag := $wImage.tag | default "v3.1.1" }}
-          image: {{ include "firewall.image" (dict "repository" $wRepo "tag" $wTag "global" $.Values.global) | quote }}
+          image: {{ $wImageRef | quote }}
           imagePullPolicy: {{ $wImage.pullPolicy | default "IfNotPresent" }}
           {{- /* The firewall image CMD (`python -m src.serve`) dual-binds to 0.0.0.0
                  and :: at startup and hardcodes the uvloop / httptools / backlog
@@ -242,6 +247,7 @@ spec:
             - name: cache
               mountPath: /root/.cache
             {{- include "neuraltrust-platform.customCaCert.volumeMount" $ | nindent 12 }}
+            {{- include "neuraltrust-platform.customCaCert.bundleVolumeMount" $ | nindent 12 }}
             {{- with $workerCfg.extraVolumeMounts }}
             {{- include "neuraltrust-platform.extraVolumeMounts" (dict "items" .) | nindent 12 }}
             {{- end }}
@@ -251,6 +257,7 @@ spec:
         - name: cache
           emptyDir: {}
         {{- include "neuraltrust-platform.customCaCert.volume" $ | nindent 8 }}
+        {{- include "neuraltrust-platform.customCaCert.bundleVolume" $ | nindent 8 }}
         {{- with $workerCfg.extraVolumes }}
         {{- include "neuraltrust-platform.extraVolumes" (dict "items" .) | nindent 8 }}
         {{- end }}

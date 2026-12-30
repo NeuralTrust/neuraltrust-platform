@@ -632,7 +632,7 @@ External and saas modes only — hybrid deploys no ClickHouse.
 |---|---|---|---|
 | `clickhouse` | `admin-password` | Auto-generated | ClickHouse admin password. Shared: DataCore, AlertEngine, the ClickStack collector, and `data-plane-api` all read it rather than keeping their own copy. |
 
-> **`global.customCaCert`.** Mounts a corporate CA bundle for HTTP/TLS egress (LLM APIs, etc.). With `k8sJobs.enabled`, data-plane-api mounts the same Secret into its evaluation Jobs, so the Secret must also exist in the Jobs namespace.
+> **`global.customCaCert`.** Mounts a corporate CA bundle for HTTP/TLS egress (LLM APIs, etc.), trusted besides the public roots; evaluation Jobs trust only this bundle. With `k8sJobs.enabled`, data-plane-api mounts the same Secret into its evaluation Jobs, so the Secret must also exist in the Jobs namespace.
 
 ### Firewall
 
