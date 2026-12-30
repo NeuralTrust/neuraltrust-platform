@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.17.1] — 2026-12-30
+
 ### Fixed
 
 - **A custom CA no longer replaces the public roots in the Python services.** With
