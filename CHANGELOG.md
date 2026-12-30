@@ -4,6 +4,27 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Changed
+
+- **New external installs sign control-plane tokens with their own key, with no
+  setting.** `global.controlPlaneTokenSigning.enabled` is now `auto`: a new install
+  creates `CONTROL_PLANE_TOKEN_SIGNING_KEY`, and control-plane-api no longer logs an
+  error about the missing key and issuers when it starts.
+  - **`helm upgrade` changes nothing.** An install that has the key keeps using it,
+    and one that does not stays without it. Set `true` to turn it on, or `false` to
+    turn it off. If you turned it on before and then removed the setting, set
+    `false` to keep it off.
+  - **Argo CD** renders every sync as a new install, so the first sync turns it on
+    and restarts control-plane-api, the app and the watchdog once. Set `false` to
+    avoid that. If you pin control-plane-api below v1.31.10, set `false`.
+  - See [Control-plane token signing](SECRETS.md#control-plane-token-signing).
+- **`values-dedicated.yaml.example` uses the in-cluster secrets generator.** It no
+  longer sets `global.secrets.generator.enabled: false`, so a dedicated data plane
+  creates its credentials once in the cluster, and rendering it again with
+  `helm template` does not replace them. Releases already installed with your own
+  values file are unchanged. The generator Job runs the app image, so a registry
+  mirror needs it too.
+
 ## [v4.17.1] — 2026-12-30
 
 ### Fixed

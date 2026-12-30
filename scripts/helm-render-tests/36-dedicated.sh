@@ -156,8 +156,8 @@ assert_contains "$out36" 'REDIS_HOST: "?MTAuMC4wLjU="?' \
 # Secrets generator (AUT-1199). `auto` runs it for dedicated as for external and
 # saas: the plane runs next to its control plane, whose app image the Job uses.
 # Two `helm template` renders must then be identical, or a controller or Argo CD
-# that renders the plane would rotate its credentials. `false` (DEDICATED_ARGS,
-# as values-dedicated.yaml.example) keeps render-time generation.
+# that renders the plane would rotate its credentials. `false` (DEDICATED_ARGS)
+# keeps render-time generation.
 assert_not_contains "$out36" 'component: secrets-generator' \
   "dedicated: generator.enabled=false renders no generator Job"
 out36_gen1="$TMP/scenario-dedicated-generator-1.yaml"

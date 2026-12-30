@@ -24,7 +24,7 @@ SHAPES=(
   "external-managed|values-managed-datastores.yaml.example|"
   "external-trustguard-only|values-external.yaml.example,values-external-trustguard-only.yaml.example|neuraltrust-ingress-tls platform-secrets postgresql-secrets trustguard-configsync-tls"
   "external-observability|values-external.yaml.example,values-observability-self-hosted.yaml.example|agentgateway-configsync-tls neuraltrust-ingress-tls platform-secrets postgresql-secrets trustguard-configsync-tls"
-  "dedicated-trustgate|values-dedicated.yaml.example|agentgateway-secrets redis-secrets"
+  "dedicated-trustgate|values-dedicated.yaml.example|platform-secrets redis-secrets"
   "saas|values-required.yaml|agentgateway-configsync-tls databridge-southbound-tls neuraltrust-ingress-tls platform-secrets postgresql-secrets trustguard-configsync-tls"
 )
 

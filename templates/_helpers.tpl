@@ -4930,8 +4930,8 @@ default on a live install would make every already-encrypted row undecryptable.
 CONTROL_PLANE_TOKEN_SIGNING_KEY — signs control-plane-api tokens that carry
 iss/aud/exp, separately from CONTROL_PLANE_JWT_SECRET. The app and the watchdog's
 usage export mint with it, and control-plane-api verifies with it. Emitted only
-when global.controlPlaneTokenSigning.enabled is on, so an install that never
-opted in carries no copy. Readers reference it `optional`: a missing key leaves
+when `neuraltrust-platform.controlPlaneTokenSigning.enabled` is on, so an install
+it is off for carries no copy. Readers reference it `optional`: a missing key leaves
 every service on the legacy token format, which still works.
 
 DATACORE_SERVICE_TOKEN — DataBridge presents it as X-Service-Token on every
@@ -5083,15 +5083,32 @@ templates/shared-platform-secret.yaml and the secrets generator.
 Whether control-plane tokens use the dedicated signing key
 (global.controlPlaneTokenSigning.enabled). "true" or nothing.
 
+  auto   (default) a first install, and `helm template`, which is what Argo CD
+         and Flux's source rendering run. A `helm upgrade` turns it on only when
+         the Secret the services read already holds the key: the install that
+         created the key must keep signing with it, and a release that never had
+         one is left as it was.
+  true   on
+  false  off
+
 External mode only: in hybrid the control-plane API is hosted elsewhere, so a key
-this release generated would match nothing. The flag is read with boolish
-because a string "false" from Flux valuesFrom or --set-string would otherwise
-turn it on.
+this release generated would match nothing.
 */}}
 {{- define "neuraltrust-platform.controlPlaneTokenSigning.enabled" -}}
-{{- $cfg := default dict (default dict .Values.global).controlPlaneTokenSigning -}}
-{{- if and (eq (include "neuraltrust-platform.boolish" (dict "value" $cfg.enabled "default" false)) "true") (eq (include "neuraltrust-platform.isExternal" .) "true") -}}
-true
+{{- if eq (include "neuraltrust-platform.isExternal" .) "true" -}}
+{{- $raw := (default dict (default dict .Values.global).controlPlaneTokenSigning).enabled -}}
+{{- if eq (toString (default "" $raw) | trim | lower) "auto" -}}{{- $raw = "" -}}{{- end -}}
+{{- $mode := include "neuraltrust-platform.tristate" (dict "raw" $raw "path" "global.controlPlaneTokenSigning.enabled" "hint" "control-plane token signing") -}}
+{{- $on := eq $mode "on" -}}
+{{- if eq $mode "auto" -}}
+  {{- if .Release.IsInstall -}}{{- $on = true -}}
+  {{- else -}}
+    {{- $ref := include "neuraltrust-platform.secretRef" (dict "ctx" . "logical" "CONTROL_PLANE_TOKEN_SIGNING_KEY") | fromYaml -}}
+    {{- $live := lookup "v1" "Secret" .Release.Namespace $ref.name -}}
+    {{- $on = hasKey (default dict (default dict $live).data) $ref.key -}}
+  {{- end -}}
+{{- end -}}
+{{- if $on -}}true{{- end -}}
 {{- end -}}
 {{- end }}
 

@@ -169,11 +169,11 @@ Shared platform Secret (`platform-secrets`) — one home for every cross-service
 
 ### `global.controlPlaneTokenSigning`
 
-Dedicated signing key for control-plane-api tokens (CONTROL_PLANE_TOKEN_SIGNING_KEY), separate from CONTROL_PLANE_JWT_SECRET. When on, control-plane-api also verifies tokens signed with it, which must carry iss, aud and exp. The app, and the watchdog's usage export, sign their tokens with it. Legacy tokens keep working, because control-plane-api still accepts them. Turn it on only when the control-plane-api image verifies these tokens: once the app has the key, it stops signing with CONTROL_PLANE_JWT_SECRET, and an older control-plane-api rejects what it signs. Older app and watchdog images ignore the key.<br>External mode only: in hybrid, control-plane-api runs elsewhere, so a key generated here would match nothing. Point the watchdog at the hosted key with watchdog.usageExport.controlPlaneTokenSigningKey instead.
+Dedicated signing key for control-plane-api tokens (CONTROL_PLANE_TOKEN_SIGNING_KEY), separate from CONTROL_PLANE_JWT_SECRET. When on, control-plane-api also verifies tokens signed with it, which must carry iss, aud and exp. The app, and the watchdog's usage export, sign their tokens with it. Legacy tokens keep working, because control-plane-api still accepts them. Do not use it with a control-plane-api older than v1.31.10: once the app has the key, it stops signing with CONTROL_PLANE_JWT_SECRET, and an older control-plane-api rejects what it signs. Older app and watchdog images ignore the key.<br>External mode only: in hybrid, control-plane-api runs elsewhere, so a key generated here would match nothing. Point the watchdog at the hosted key with watchdog.usageExport.controlPlaneTokenSigningKey instead.
 
 | Key | Default | Description |
 |---|---|---|
-| `global.controlPlaneTokenSigning.enabled` | `false` |  |
+| `global.controlPlaneTokenSigning.enabled` | `"auto"` | auto: on for a new install and for `helm template` (Argo CD); a `helm upgrade` keeps what the release has. true: on. false: off.<br>Accepts `"auto"`, `true`, `false`. |
 | `global.controlPlaneTokenSigning.allowedIssuers` | `"app,watchdog"` | Values control-plane-api accepts in `iss` (comma-separated). |
 
 ### `global.mcpOAuth`

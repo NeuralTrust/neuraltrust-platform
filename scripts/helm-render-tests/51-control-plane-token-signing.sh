@@ -1,36 +1,59 @@
 #!/usr/bin/env bash
-# Render scenarios 50, 50b-50f. Run through scripts/test-helm-render.sh.
+# Render scenarios 50, 50b-50i. Run through scripts/test-helm-render.sh.
 
 source "$(dirname "$0")/lib.sh"
 suite_full || exit 0
 
 # global.controlPlaneTokenSigning gives control-plane-api, the app and the
-# watchdog's usage export one dedicated key for control-plane tokens. It is
-# opt-in: an app that signs with the key breaks against a control-plane-api
-# that cannot verify it, so a default render must not mention the key at all.
+# watchdog's usage export one dedicated key for control-plane tokens. `auto`
+# turns it on for a new install. A `helm upgrade` of a release without the key
+# must not mention it at all: the app and control-plane-api would restart to
+# start signing with a key the operator never asked for.
 blue "==> Scenario 50: control-plane token signing key"
 
 EXTERNAL=(--set global.deploymentMode=external --set global.domain=example.com)
 USAGE_EXPORT=(--set watchdog.enabled=true --set watchdog.usageExport.enabled=true)
 KEY=CONTROL_PLANE_TOKEN_SIGNING_KEY
 
-out50="$TMP/cp-token-signing-off.yaml"
-render_default "$out50" "${EXTERNAL[@]}" "${USAGE_EXPORT[@]}"
-assert_not_contains "$out50" "CONTROL_PLANE_TOKEN_" \
-  "off by default: no key, no issuer list, no Secret entry"
+assert_signing_on() {
+  local out="$1" when="$2"
+  assert_platform_key "$out" present "$KEY" "$when: platform-secrets carries $KEY"
+  assert_env_value "$out" control-plane-api control-plane-api "$KEY" \
+    "secretKeyRef:platform-secrets/$KEY" "$when: control-plane-api verifies with the shared key"
+  assert_env_value "$out" control-plane-api control-plane-api CONTROL_PLANE_TOKEN_ALLOWED_ISSUERS \
+    "app,watchdog" "$when: control-plane-api accepts the app and the watchdog as issuers"
+  assert_env_value "$out" control-plane-app app "$KEY" \
+    "secretKeyRef:platform-secrets/$KEY" "$when: the app signs with the same key"
+  assert_env_value "$out" neuraltrust-watchdog watchdog "$KEY" \
+    "secretKeyRef:platform-secrets/$KEY" "$when: usage export signs with the same key"
+}
 
-out50b="$TMP/cp-token-signing-on.yaml"
-render_default "$out50b" "${EXTERNAL[@]}" "${USAGE_EXPORT[@]}" \
+out50="$TMP/cp-token-signing-install.yaml"
+render_default "$out50" "${EXTERNAL[@]}" "${USAGE_EXPORT[@]}"
+assert_signing_on "$out50" "new install, no setting"
+
+# Without a cluster `lookup` finds nothing: a release that never had the key.
+out50g="$TMP/cp-token-signing-upgrade.yaml"
+render_default "$out50g" "${EXTERNAL[@]}" "${USAGE_EXPORT[@]}" --is-upgrade
+assert_not_contains "$out50g" "CONTROL_PLANE_TOKEN_" \
+  "upgrade without the key: no key, no issuer list, no Secret entry"
+
+out50h="$TMP/cp-token-signing-upgrade-auto.yaml"
+render_default "$out50h" "${EXTERNAL[@]}" "${USAGE_EXPORT[@]}" --is-upgrade \
+  --set-string global.controlPlaneTokenSigning.enabled=auto
+assert_not_contains "$out50h" "CONTROL_PLANE_TOKEN_" \
+  "enabled: auto, spelled out, is the default"
+
+out50b="$TMP/cp-token-signing-upgrade-on.yaml"
+render_default "$out50b" "${EXTERNAL[@]}" "${USAGE_EXPORT[@]}" --is-upgrade \
   --set global.controlPlaneTokenSigning.enabled=true
-assert_platform_key "$out50b" present "$KEY" "on: platform-secrets carries $KEY"
-assert_env_value "$out50b" control-plane-api control-plane-api "$KEY" \
-  "secretKeyRef:platform-secrets/$KEY" "on: control-plane-api verifies with the shared key"
-assert_env_value "$out50b" control-plane-api control-plane-api CONTROL_PLANE_TOKEN_ALLOWED_ISSUERS \
-  "app,watchdog" "on: control-plane-api accepts the app and the watchdog as issuers"
-assert_env_value "$out50b" control-plane-app app "$KEY" \
-  "secretKeyRef:platform-secrets/$KEY" "on: the app signs with the same key"
-assert_env_value "$out50b" neuraltrust-watchdog watchdog "$KEY" \
-  "secretKeyRef:platform-secrets/$KEY" "on: usage export signs with the same key"
+assert_signing_on "$out50b" "upgrade with enabled: true"
+
+out50i="$TMP/cp-token-signing-install-off.yaml"
+render_default "$out50i" "${EXTERNAL[@]}" "${USAGE_EXPORT[@]}" \
+  --set global.controlPlaneTokenSigning.enabled=false
+assert_not_contains "$out50i" "CONTROL_PLANE_TOKEN_" \
+  "enabled: false keeps a new install without the key"
 
 # A string "false" (Flux valuesFrom, --set-string) must stay off.
 out50c="$TMP/cp-token-signing-string-false.yaml"
@@ -50,7 +73,11 @@ assert_secret_key "$out50d" control-plane-secrets present "$KEY" \
 assert_env_value "$out50d" control-plane-api control-plane-api "$KEY" \
   "secretKeyRef:control-plane-secrets/$KEY" "legacy Secrets: control-plane-api reads it there"
 
-# Hybrid hosts no control-plane-api, so a generated key would match nothing.
+# Hybrid hosts no control-plane-api, so a generated key would match nothing,
+# with `auto` or with the flag set.
+render_default "$TMP/cp-token-signing-hybrid-auto.yaml" "${USAGE_EXPORT[@]}"
+assert_not_contains "$TMP/cp-token-signing-hybrid-auto.yaml" "CONTROL_PLANE_TOKEN_" \
+  "hybrid: auto generates and wires nothing"
 out50e="$TMP/cp-token-signing-hybrid.yaml"
 render_default "$out50e" "${USAGE_EXPORT[@]}" \
   --set global.controlPlaneTokenSigning.enabled=true
