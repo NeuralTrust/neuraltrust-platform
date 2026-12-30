@@ -1104,7 +1104,7 @@ control-plane-app:
         replicas: 2
         image:
           repository: "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/app"
-          tag: "v4.29.0"
+          tag: "v4.31.0"
           pullPolicy: IfNotPresent
         config:
           nodeEnv: production
@@ -1247,7 +1247,7 @@ dataagent:
 # `global.postgresql` block.
 datacore:
   image:
-    tag: "v0.54.0"
+    tag: "v0.55.0"
   # Empty inherits global.postgresql, then control-plane-postgresql:5432.
   # name/user stay per-service: external gives each service its own role+DB.
   # @schema {"properties": {"iamAuth": {"description": "Token login for this service. Unset follows global.postgresql.authMode.", "examples": [true, false]}}}
@@ -1567,7 +1567,7 @@ firewall:
       replicas: 2
       image:
         repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu
-        tag: "v3.1.1"
+        tag: "v3.2.0"
         pullPolicy: IfNotPresent
       resources:
         requests:
@@ -1597,7 +1597,7 @@ firewall:
       image:
         repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu
         # Keep in lockstep with gateway.image.tag.
-        tag: "v3.1.1"
+        tag: "v3.2.0"
         pullPolicy: IfNotPresent
       replicas: 1
       resources:
@@ -1642,6 +1642,13 @@ firewall:
       prompt-jailbreak:
         enabled: true
         module: src.workers.prompt_jailbreak.app:app
+        extraEnv: []
+        extraEnvFrom: []
+      # Optional. Scores how risky a shell command is, at the gateway's /v1/shell-risk.
+      # TrustGuard does not call it, so no guard needs it.
+      shell-risk:
+        enabled: false
+        module: src.workers.shell_risk.app:app
         extraEnv: []
         extraEnvFrom: []
     # Recommended Redis cache for model scores; see charts/firewall/values.yaml.

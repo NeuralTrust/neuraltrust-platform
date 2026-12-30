@@ -4,6 +4,14 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Added
+
+- **Optional `shell-risk` Firewall worker**, off by default. It serves the
+  in-cluster Firewall's `POST /v1/shell-risk`, which scores how risky a shell
+  command is. Turn it on with `firewall.firewall.workers.shell-risk.enabled`. It
+  runs the same image as the other workers and requests 1 vCPU and 3 GiB.
+  TrustGuard does not call it, so no guard needs it.
+
 ### Changed
 
 - **New external installs sign control-plane tokens with their own key, with no
@@ -24,6 +32,19 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
   `helm template` does not replace them. Releases already installed with your own
   values file are unchanged. The generator Job runs the app image, so a registry
   mirror needs it too.
+- **Firewall `v3.2.0`** (was `v3.1.1`), for the in-cluster Firewall
+  (`global.firewall.deploy: true`). No values change is needed.
+  - The prompt guard and toxicity models are newer, so some scores change.
+  - More detectors now limit the texts in one request and answer 413 above it:
+    topic guard 1,000, jailbreak and indirect prompt injection 2,500, toxicity
+    4,500, complexity 6,000. When TrustGuard gets a 413, it applies the action set
+    for that detector, so a Control set to block blocks the request. To change a
+    limit, set for example `TOXICITY_MAX_TEXTS` in
+    `firewall.firewall.config.extraEnv`.
+  - With `decision.doubleCheck`, the multi-turn guard sends fewer unflagged
+    conversations to the decision model, and the cutoff depends on the provider.
+- **Console `v4.31.0`** (was `v4.29.0`) and **DataCore `v0.55.0`** (was
+  `v0.54.0`). No values change is needed.
 
 ## [v4.17.1] — 2026-12-30
 

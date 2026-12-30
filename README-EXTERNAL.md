@@ -223,6 +223,7 @@ contains:
 | `firewall`                                                                                                                   | NeuralTrust Firewall model server, only with `global.firewall.deploy: true` |
 | `prompt-jailbreak-worker`, `toxicity-worker`, `indirect-prompt-injections-worker`, `topic-guard-worker`, `complexity-worker`, `dlp-worker`, `multiturn-guard-worker` | Per-detector Firewall workers, only with `global.firewall.deploy: true` |
 | `decision-model-worker` | Optional [NeuralTrust decision model](./docs/firewall-decision.md) on a dedicated GPU |
+| `shell-risk-worker` | Optional shell command scoring (`/v1/shell-risk`), off by default. TrustGuard does not call it |
 
 By default TrustGuard calls the NeuralTrust-hosted Firewall over outbound HTTPS
 (`firewall.neuraltrust.ai` or `firewall.us.neuraltrust.ai`, or Private Service

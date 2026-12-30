@@ -1793,6 +1793,15 @@
                     "extraEnv": {"default":[]},
                     "extraEnvFrom": {"default":[]}
                   }
+                },
+                "shell-risk": {
+                  "description": "Optional. Scores how risky a shell command is, at the gateway's /v1/shell-risk.\nTrustGuard does not call it, so no guard needs it.",
+                  "properties": {
+                    "enabled": {"default":false},
+                    "module": {"default":"src.workers.shell_risk.app:app"},
+                    "extraEnv": {"default":[]},
+                    "extraEnvFrom": {"default":[]}
+                  }
                 }
               }
             },

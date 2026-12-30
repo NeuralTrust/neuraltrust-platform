@@ -135,7 +135,7 @@ spec:
       {{- end }}
       {{- $wImage := mustMergeOverwrite (deepCopy ($defaults.image | default dict)) ($workerCfg.image | default dict) }}
       {{- $wRepo := $wImage.repository | default "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu" }}
-      {{- $wTag := $wImage.tag | default "v3.1.1" }}
+      {{- $wTag := $wImage.tag | default "v3.2.0" }}
       {{- $wImageRef := include "firewall.image" (dict "repository" $wRepo "tag" $wTag "global" $.Values.global) }}
       {{- with include "neuraltrust-platform.customCaCert.bundleInit" (dict "ctx" $ "image" $wImageRef "pullPolicy" $wImage.pullPolicy "securityContext" ($workerCfg.securityContext | default $.Values.firewall.securityContext)) }}
       initContainers:

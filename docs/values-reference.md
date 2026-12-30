@@ -1055,6 +1055,11 @@ Every other key of this subchart is in [`charts/firewall/values.yaml`](../charts
 | `firewall.firewall.workers.prompt-jailbreak.module` | `"src.workers.prompt_jailbreak.app:app"` |  |
 | `firewall.firewall.workers.prompt-jailbreak.extraEnv` | `[]` |  |
 | `firewall.firewall.workers.prompt-jailbreak.extraEnvFrom` | `[]` |  |
+| `firewall.firewall.workers.shell-risk` | | Optional. Scores how risky a shell command is, at the gateway's /v1/shell-risk. TrustGuard does not call it, so no guard needs it. |
+| `firewall.firewall.workers.shell-risk.enabled` | `false` |  |
+| `firewall.firewall.workers.shell-risk.module` | `"src.workers.shell_risk.app:app"` |  |
+| `firewall.firewall.workers.shell-risk.extraEnv` | `[]` |  |
+| `firewall.firewall.workers.shell-risk.extraEnvFrom` | `[]` |  |
 | `firewall.firewall.redis` | | Recommended Redis cache for model scores; see charts/firewall/values.yaml. |
 | `firewall.firewall.redis.enabled` | `true` |  |
 | `firewall.firewall.redis.db` | `"0"` | Keys are prefixed "fw:", so sharing db 0 with the other services is safe. |
