@@ -463,6 +463,25 @@ assert_contains "$out10b9" 'name: egress-queue' \
 # 300s is the value that produced the reported data loss; fence it out.
 assert_not_contains "$out10b9" 'max_elapsed_time: 300s' \
   "egress: the 5-minute give-up window is gone"
+# A day-long outage must fit. 1000 one-second batches did not cover 20 minutes, and
+# giving up after 30 minutes dropped what was left. The disk file may take twice the
+# queued bytes: reaching max_size first breaks the queue, and two files over the
+# volume's 1Gi get the pod evicted.
+out10b9cfg="$TMP/scenario-egress-queue-config.yaml"
+yq -N 'select(.kind == "ConfigMap") | .data."config.yaml" | select(. != null) | select(test("file_storage/queue"))' \
+  "$out10b9" > "$out10b9cfg"
+egress_queue="$(yq -N '.exporters."otlphttp/saas" | [.sending_queue.sizer, .retry_on_failure.max_elapsed_time] | join(" ")' "$out10b9cfg")"
+if [ "$egress_queue" != "bytes 86400s" ]; then
+  red "FAIL: egress queue must be sized in bytes and retry for a day (got: ${egress_queue:-nothing})"
+  exit 1
+fi
+egress_queue_bytes="$(yq -N '.exporters."otlphttp/saas".sending_queue.queue_size' "$out10b9cfg")"
+egress_file_bytes="$(yq -N '.extensions."file_storage/queue".max_size' "$out10b9cfg")"
+if [ $((egress_queue_bytes * 2)) -gt "$egress_file_bytes" ] || [ $((egress_file_bytes * 2)) -gt 1073741824 ]; then
+  red "FAIL: egress queue limits do not fit (queue $egress_queue_bytes, file $egress_file_bytes, volume 1Gi)"
+  exit 1
+fi
+green "ok  - egress queue holds a day-long outage inside its volume"
 # The zero-ingest check must ship disabled — an untuned freshness alert cannot tell
 # an idle data plane from a broken one, and would page at night on a quiet tenant.
 out10b9b="$TMP/scenario-ingest-freshness.yaml"
