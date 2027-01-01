@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.19.0] — 2027-01-01
+
 ### Added
 
 - **AgentGateway's operational traces and metrics name the Deployment, namespace
