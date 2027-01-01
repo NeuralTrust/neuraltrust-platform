@@ -129,6 +129,10 @@ metadata:
   name: {{ $jobName }}
   labels:
     app: {{ $appLabel }}
+  annotations:
+    {{- /* Argo CD doesn't prune by default, so the Job of the previous chart
+           version stays. Without this it leaves the Application OutOfSync. */}}
+    argocd.argoproj.io/compare-options: IgnoreExtraneous
 {{- /* No ttlSecondsAfterFinished: the Job belongs to the release, so a TTL would
        delete it and the next upgrade would create it again and re-run it.
        Kept after it finishes, succeeded or not, because "which roles did it

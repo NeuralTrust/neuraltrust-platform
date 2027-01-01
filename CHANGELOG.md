@@ -4,6 +4,13 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Fixed
+
+- **A chart upgrade no longer leaves an Argo CD Application OutOfSync** because of
+  the previous `control-plane-postgresql-bootstrap` Job. Argo CD now ignores a Job
+  that an earlier chart version left behind. Jobs from charts before this one need
+  one last prune.
+
 ## [v4.18.0] — 2026-12-30
 
 ### Added
