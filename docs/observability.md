@@ -95,6 +95,9 @@ What renders when it is on:
   `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` / `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`
   (`…:4318/v1/traces`, `/v1/metrics`). AgentGateway refuses to start with a
   signal enabled and no endpoint, so the chart always renders them together.
+  In external and saas mode it also sets `K8S_DEPLOYMENT_NAME`,
+  `K8S_NAMESPACE_NAME` and `K8S_POD_NAME`, so each plane's signals carry
+  `k8s.deployment.name`, `k8s.namespace.name` and `k8s.pod.name`.
 - **TrustGuard** (hybrid) sets `OPENTELEMETRY_ENABLED` and the scheme-less
   `OPENTELEMETRY_TRACES_ENDPOINT` / `OPENTELEMETRY_METRICS_ENDPOINT`
   (`clickstack-egress-collector.<ns>.svc.cluster.local:4318`; the SDK appends

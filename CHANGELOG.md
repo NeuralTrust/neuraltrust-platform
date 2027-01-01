@@ -4,6 +4,14 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Added
+
+- **AgentGateway's operational traces and metrics name the Deployment, namespace
+  and pod they come from**, in external and saas mode with
+  `global.observability.operationalTelemetry: true`. The admin, proxy and MCP
+  planes share `service.name=trustgate`; `k8s.deployment.name` now tells them
+  apart. Their pods restart once on upgrade. Other installs are unchanged.
+
 ## [v4.18.0] — 2026-12-30
 
 ### Added

@@ -411,6 +411,37 @@ OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: {{ printf "%s/v1/metrics" . | quote }}
 {{ end }}
 
 {{/*
+The pod's Kubernetes identity (k8s.deployment.name, k8s.namespace.name,
+k8s.pod.name) on the gateway's operational traces and metrics. Renders only when
+those signals reach an in-release collector: the hybrid egress collector strips
+these attributes, and with the signals off they would only restart the pods. A
+name already in extraEnv is left alone.
+Usage: include "agentgateway.kubernetesIdentityEnv" (dict "ctx" . "deployment" .Values.dataPlane.name "skip" .Values.dataPlane.extraEnv)
+*/}}
+{{- define "agentgateway.kubernetesIdentityEnv" -}}
+{{- if and (eq (include "neuraltrust-platform.isExternal" .ctx) "true") (eq (include "neuraltrust-platform.operationalTelemetry.enabled" .ctx) "true") -}}
+{{- $skip := list -}}
+{{- range (default list .skip) }}{{- $skip = append $skip (toString .name) }}{{- end -}}
+{{- if not (has "K8S_DEPLOYMENT_NAME" $skip) }}
+- name: K8S_DEPLOYMENT_NAME
+  value: {{ .deployment | quote }}
+{{- end }}
+{{- if not (has "K8S_NAMESPACE_NAME" $skip) }}
+- name: K8S_NAMESPACE_NAME
+  valueFrom:
+    fieldRef:
+      fieldPath: metadata.namespace
+{{- end }}
+{{- if not (has "K8S_POD_NAME" $skip) }}
+- name: K8S_POD_NAME
+  valueFrom:
+    fieldRef:
+      fieldPath: metadata.name
+{{- end }}
+{{- end -}}
+{{- end }}
+
+{{/*
 Whether the in-cluster secrets generator owns STS_SIGNING_KEY. The chart could
 only adopt a live key through lookup, so under `helm template` it minted a new
 one on every render and every MCP session token stopped verifying.
