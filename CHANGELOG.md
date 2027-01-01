@@ -4,6 +4,13 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Fixed
+
+- **The watchdog uses TLS to ClickHouse when `global.clickhouse.tls` is true**,
+  whatever the native port. It used TLS only on port 9440, so on any other port its
+  ClickHouse checks and support telemetry could not connect. `docs/observability.md`
+  also explains how to give the watchdog a read-only ClickHouse user.
+
 ## [v4.18.0] — 2026-12-30
 
 ### Added

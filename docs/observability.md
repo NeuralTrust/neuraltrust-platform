@@ -214,15 +214,39 @@ it needs no extra infrastructure. Set:
 ```yaml
 watchdog:
   enabled: true
-  runner:
-    clickstack:
-      address: "clickhouse:9000"   # external / saas; hybrid has no local ClickHouse
-      database: otel
 ```
+
+In external and saas mode the watchdog takes the ClickHouse host, native port, TLS
+and user from `global.clickhouse`. If you set `watchdog.runner.clickstack.address`
+yourself, it uses TLS only when the port is 9440.
 
 In `hybrid` there is no in-cluster ClickHouse, so RED and freshness checks cannot
 run locally — that telemetry reaches the NeuralTrust sink and is evaluated
 centrally instead. Direct probe checks still work locally.
+
+### A read-only ClickHouse user for the watchdog
+
+By default the watchdog logs in to ClickHouse as the platform's user. It only
+reads, so on a ClickHouse you run yourself you can give it a user of its own:
+
+```sql
+CREATE USER watchdog IDENTIFIED BY '<password>';
+GRANT SELECT ON otel.* TO watchdog;
+-- Only if you enable the `clickhouse` check:
+GRANT SELECT ON system.* TO watchdog;
+```
+
+Put the login in a Secret in the release namespace and point the watchdog at it:
+
+```yaml
+watchdog:
+  secretEnv:
+    clickhouse:
+      userSecret: watchdog-clickhouse
+      userKey: username
+      passwordSecret: watchdog-clickhouse
+      passwordKey: password
+```
 
 ### Overlap is deliberate but narrow
 
