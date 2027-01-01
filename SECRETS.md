@@ -659,6 +659,10 @@ TrustGuard is selected and `global.firewall.deploy: true`:
 |---|---|---|---|
 | `firewall-secrets` | `JWT_SECRET` | Yes | Shared with services calling the firewall |
 
+TrustGuard and TrustGate sign their own short-lived tokens with it. If you call the
+in-cluster firewall with a token you sign yourself (HS256), give it an `exp` claim:
+the firewall answers 403 to a token with neither an `exp` nor a `team_id`.
+
 In external mode the Control Plane validates firewall tokens, so
 `control-plane-api.controlPlane.secrets.firewallJwtSecret` (`FIREWALL_JWT_SECRET`)
 must match `firewall-secrets` `JWT_SECRET`. The app's `FIREWALL_API_URL` is read

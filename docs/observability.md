@@ -95,6 +95,9 @@ What renders when it is on:
   `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` / `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`
   (`…:4318/v1/traces`, `/v1/metrics`). AgentGateway refuses to start with a
   signal enabled and no endpoint, so the chart always renders them together.
+  In external and saas mode it also sets `K8S_DEPLOYMENT_NAME`,
+  `K8S_NAMESPACE_NAME` and `K8S_POD_NAME`, so each plane's signals carry
+  `k8s.deployment.name`, `k8s.namespace.name` and `k8s.pod.name`.
 - **TrustGuard** (hybrid) sets `OPENTELEMETRY_ENABLED` and the scheme-less
   `OPENTELEMETRY_TRACES_ENDPOINT` / `OPENTELEMETRY_METRICS_ENDPOINT`
   (`clickstack-egress-collector.<ns>.svc.cluster.local:4318`; the SDK appends
@@ -182,6 +185,26 @@ worker:
 - deduplicates findings
 - forwards findings to configured SIEM and integration destinations
 
+It never connects to a SIEM on a loopback, link-local (cloud metadata included) or
+multicast address. Private networks are allowed, so a SIEM of your own works. When
+other teams or tenants choose the destinations, refuse private networks too, and
+list the ranges you still need. Set it on both workloads, because the API sends the
+test event:
+
+```yaml
+alertengine:
+  api:
+    extraEnv: &siemEgress
+      - name: SIEM_EGRESS_BLOCK_PRIVATE_NETWORKS
+        value: "true"
+      - name: SIEM_EGRESS_ALLOWED_CIDRS   # comma-separated
+        value: "192.0.2.0/24"
+  worker:
+    extraEnv: *siemEgress
+```
+
+Behind `global.proxy` the proxy makes the connection, so restrict destinations there.
+
 ## Common overlays
 
 - `values-observability-self-hosted.yaml.example`: umbrella collector and
@@ -214,15 +237,39 @@ it needs no extra infrastructure. Set:
 ```yaml
 watchdog:
   enabled: true
-  runner:
-    clickstack:
-      address: "clickhouse:9000"   # external / saas; hybrid has no local ClickHouse
-      database: otel
 ```
+
+In external and saas mode the watchdog takes the ClickHouse host, native port, TLS
+and user from `global.clickhouse`. If you set `watchdog.runner.clickstack.address`
+yourself, it uses TLS only when the port is 9440.
 
 In `hybrid` there is no in-cluster ClickHouse, so RED and freshness checks cannot
 run locally — that telemetry reaches the NeuralTrust sink and is evaluated
 centrally instead. Direct probe checks still work locally.
+
+### A read-only ClickHouse user for the watchdog
+
+By default the watchdog logs in to ClickHouse as the platform's user. It only
+reads, so on a ClickHouse you run yourself you can give it a user of its own:
+
+```sql
+CREATE USER watchdog IDENTIFIED BY '<password>';
+GRANT SELECT ON otel.* TO watchdog;
+-- Only if you enable the `clickhouse` check:
+GRANT SELECT ON system.* TO watchdog;
+```
+
+Put the login in a Secret in the release namespace and point the watchdog at it:
+
+```yaml
+watchdog:
+  secretEnv:
+    clickhouse:
+      userSecret: watchdog-clickhouse
+      userKey: username
+      passwordSecret: watchdog-clickhouse
+      passwordKey: password
+```
 
 ### Overlap is deliberate but narrow
 

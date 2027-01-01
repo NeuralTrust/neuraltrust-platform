@@ -79,6 +79,16 @@ for change in \
   [[ "$(bootstrap_job_name "$out19chg")" != "$name19" ]] || { red "FAIL: $change kept the Job name, so the Job would not run again (or the upgrade would fail on its immutable pod template)"; exit 1; }
   green "ok  - $change gives the Job a new name"
 done
+# A chart upgrade renames the Job. Argo CD's default sync keeps the old one, which
+# must not leave the Application OutOfSync.
+compare19="$(ruby -ryaml -e '
+  YAML.load_stream(File.read(ARGV.fetch(0), encoding: "UTF-8")) do |d|
+    next unless d.is_a?(Hash) && d["kind"] == "Job" && d.dig("metadata", "name") == ARGV.fetch(1)
+    puts d.dig("metadata", "annotations", "argocd.argoproj.io/compare-options")
+  end
+' "$out19ext" "$name19")"
+[[ "$compare19" == "IgnoreExtraneous" ]] || { red "FAIL: the bootstrap Job should carry compare-options IgnoreExtraneous, got '$compare19'"; exit 1; }
+green "ok  - Argo CD ignores the Job an earlier chart version left behind"
 # Templated target, so no values path can aim this Job at someone's managed instance.
 assert_contains "$out19ext" 'value: "control-plane-postgresql"' \
   "the Job dials the in-cluster Service, not the endpoint in postgresql-secrets"

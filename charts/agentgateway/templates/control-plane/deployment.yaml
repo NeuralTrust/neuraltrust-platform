@@ -124,6 +124,9 @@ spec:
         {{- include "neuraltrust-platform.redis.cloudEnv" (dict "ctx" . "skip" .Values.controlPlane.extraEnv) | nindent 8 }}
         {{- include "neuraltrust-platform.configSyncTokenEnv" . | nindent 8 }}
         {{- include "neuraltrust-platform.appVersionEnv" (dict "tag" .Values.image.tag) | nindent 8 }}
+        {{- with include "agentgateway.kubernetesIdentityEnv" (dict "ctx" . "deployment" .Values.controlPlane.name "skip" .Values.controlPlane.extraEnv) | trim }}
+        {{- . | nindent 8 }}
+        {{- end }}
         {{- if eq (include "neuraltrust-platform.isExternal" .) "true" }}
         {{- include "neuraltrust-platform.clickstack.externalOtlpHeadersEnv" . | nindent 8 }}
         {{- end }}

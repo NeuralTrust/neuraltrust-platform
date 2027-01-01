@@ -58,6 +58,32 @@ assert_not_contains "$out10c3" 'ch\.managed\.example\.com\.default\.svc\.cluster
 # --- watchdog's ClickStack sink was a hardcoded literal ----------------------
 assert_contains "$out10c3" 'address: "ch\.managed\.example\.com:9440"' \
   "external CH: watchdog's ClickStack sink follows global.clickhouse, not the old literal"
+# The watchdog turns TLS on by itself only on port 9440.
+watchdog_clickstack() {
+  ruby -ryaml -e '
+    YAML.load_stream(File.read(ARGV.fetch(0), encoding: "UTF-8")) do |d|
+      next unless d.is_a?(Hash) && d["kind"] == "ConfigMap" && d.dig("metadata", "name") == "neuraltrust-watchdog-config"
+      sink = YAML.safe_load(d.dig("data", "config.yaml")).dig("runner", "clickstack")
+      puts "#{sink["address"]} secure=#{sink.fetch("secure", "unset")}"
+    end
+  ' "$1"
+}
+assert_watchdog_clickstack() {
+  local got
+  got="$(watchdog_clickstack "$1")"
+  if [[ "$got" != "$2" ]]; then
+    red "FAIL: $3 (expected '$2', got '$got')"
+    exit 1
+  fi
+  green "ok  - $3"
+}
+out10c3w="$TMP/scenario-ch-watchdog-tls.yaml"
+render_default "$out10c3w" "${CH_EXT_ARGS[@]}" --set global.clickhouse.nativePort=19440
+assert_watchdog_clickstack "$out10c3w" "ch.managed.example.com:19440 secure=true" \
+  "external CH: watchdog dials with TLS on any port when global.clickhouse.tls is true"
+render_default "$out10c3w" "${CH_EXT_ARGS[@]}" --set global.clickhouse.tls=false
+assert_watchdog_clickstack "$out10c3w" "ch.managed.example.com:9440 secure=unset" \
+  "external CH: without tls, watchdog keeps its own default for the port"
 
 # --- the migration initContainer needs the NATIVE port, not HTTP -------------
 # It was hardcoded to 9000, so a managed endpoint on a TLS native port failed

@@ -23,14 +23,21 @@ data:
              ClickHouse left the runner probing a Service that deploy=false never
              renders -- a check that fails for a reason the operator cannot see from
              their own values. Resolves through global.clickhouse now, and still
-             yields clickhouse:9000 for a default in-cluster install. */ -}}
+             yields clickhouse:9000 for a default in-cluster install.
+             TLS comes with that address. `secure` renders only when it is on: the
+             watchdog already uses TLS on port 9440, and false would turn that off. */ -}}
+      {{- $csSecure := false -}}
       {{- if and (eq $csAddr "") (eq (include "neuraltrust-platform.isExternal" .) "true") -}}
       {{- $wch := include "neuraltrust-platform.clickhouse.resolve" (dict "ctx" $ "local" dict "global" .Values.global) | fromYaml -}}
       {{- $csAddr = printf "%s:%s" $wch.host $wch.nativePort -}}
+      {{- $csSecure = $wch.tls -}}
       {{- end -}}
       {{- if $csAddr }}
       clickstack:
         address: {{ $csAddr | quote }}
+        {{- if $csSecure }}
+        secure: true
+        {{- end }}
         database: {{ default "otel" $cs.database | quote }}
         usernameEnv: {{ default "CLICKHOUSE_USER" $cs.usernameEnv | quote }}
         passwordEnv: {{ default "CLICKHOUSE_PASSWORD" $cs.passwordEnv | quote }}

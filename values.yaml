@@ -245,7 +245,7 @@ global:
     # The ntctl image, from global.imageRegistry when set.
     image:
       repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/ntctl
-      tag: v0.27.5
+      tag: v0.27.6
       pullPolicy: IfNotPresent
     # Seconds the Job may run, image pull included.
     timeout: 180
@@ -1104,7 +1104,7 @@ control-plane-app:
         replicas: 2
         image:
           repository: "europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/app"
-          tag: "v4.31.0"
+          tag: "v4.32.0"
           pullPolicy: IfNotPresent
         config:
           nodeEnv: production
@@ -1211,7 +1211,7 @@ agentgateway:
 # TrustGuard: control-plane + data-plane (/v1/evaluate).
 trustguard:
   image:
-    tag: "v1.21.0"
+    tag: "v1.21.1"
   # Empty host/port/sslMode/username/tls inherit from global.postgresql /
   # global.redis, then fall back to the in-cluster Services.
   # @schema {"properties": {"iamAuth": {"description": "Token login for this service. Unset follows global.postgresql.authMode.", "examples": [true, false]}}}
@@ -1337,7 +1337,7 @@ clickstack-otel-collector:
 alertengine:
   enabled: true
   image:
-    tag: "v0.17.1"
+    tag: "v0.18.0"
   # Empty inherits global.postgresql, then control-plane-postgresql:5432.
   # name/user stay per-service: external gives each service its own role+DB.
   # @schema {"properties": {"iamAuth": {"description": "Token login for this service. Unset follows global.postgresql.authMode.", "examples": [true, false]}}}
@@ -1567,7 +1567,7 @@ firewall:
       replicas: 2
       image:
         repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu
-        tag: "v3.2.0"
+        tag: "v4.0.0"
         pullPolicy: IfNotPresent
       resources:
         requests:
@@ -1597,7 +1597,7 @@ firewall:
       image:
         repository: europe-west1-docker.pkg.dev/neuraltrust-app-prod/nt-docker/firewall-cpu
         # Keep in lockstep with gateway.image.tag.
-        tag: "v3.2.0"
+        tag: "v4.0.0"
         pullPolicy: IfNotPresent
       replicas: 1
       resources:
