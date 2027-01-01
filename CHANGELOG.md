@@ -4,6 +4,58 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Added
+
+- **AgentGateway's operational traces and metrics name the Deployment, namespace
+  and pod they come from**, in external and saas mode with
+  `global.observability.operationalTelemetry: true`. The admin, proxy and MCP
+  planes share `service.name=trustgate`; `k8s.deployment.name` now tells them
+  apart. Their pods restart once on upgrade. Other installs are unchanged.
+
+### Changed
+
+- **Firewall `v4.0.0`** (was `v3.2.0`), for the in-cluster Firewall
+  (`global.firewall.deploy: true`). No values change is needed: TrustGuard and
+  TrustGate already send tokens it accepts.
+  - **Breaking if you call the Firewall with your own tokens.** It now answers 403
+    to a token signed with `JWT_SECRET` that has neither an `exp` nor a `team_id`
+    claim. Give those tokens an `exp` before you upgrade.
+- **TrustGuard `v1.21.1`** (was `v1.21.0`). No values change is needed.
+  - It splits a call that has more texts than the Firewall accepts in one request,
+    instead of treating the Firewall's 413 as a refusal. With a Control set to
+    block, those large requests are no longer blocked for their size alone.
+  - Prompts from GitHub Copilot count towards prompt limits.
+- **AlertEngine `v0.18.0`** (was `v0.17.1`). No values change is needed.
+  - It no longer connects to a SIEM on a loopback, link-local or multicast
+    address. Private networks still work. To refuse those too, see
+    [AlertEngine SIEM and integrations](docs/observability.md#alertengine-siem-and-integrations).
+  - A rule's window can be at most 30 days. Existing rules above that keep
+    running, with a 30-day window.
+  - QRadar events fit its default 4,096-byte limit: long evidence is cut and
+    marked `evidenceTruncated=true`. They also carry `src` and `usrName`.
+  - Its API refuses HS256 tokens without an `exp` claim. The console's have one.
+- **Console `v4.32.0`** (was `v4.31.0`) and **ntctl `v0.27.6`** (was `v0.27.5`),
+  the image of the opt-in preflight hook. No values change is needed.
+
+### Fixed
+
+- **A hybrid data plane keeps up to a day of telemetry while it cannot reach
+  NeuralTrust.** The egress collector's queue on disk was full after about 1,000
+  batches, under 20 minutes of steady traffic, and a batch was dropped after 30
+  minutes of retries. The queue is now limited by size, 240 MiB each for logs and
+  metrics, and retries last 24 hours. It uses the same 1 GiB volume, and is still
+  lost if the pod is replaced. The DataAgent pod restarts once on upgrade. If you
+  pin `global.clickstack.egress.image.tag`, use `0.156.0` or later: older
+  collectors do not start with this configuration.
+- **The watchdog uses TLS to ClickHouse when `global.clickhouse.tls` is true**,
+  whatever the native port. It used TLS only on port 9440, so on any other port its
+  ClickHouse checks and support telemetry could not connect. `docs/observability.md`
+  also explains how to give the watchdog a read-only ClickHouse user.
+- **A chart upgrade no longer leaves an Argo CD Application OutOfSync** because of
+  the previous `control-plane-postgresql-bootstrap` Job. Argo CD now ignores a Job
+  that an earlier chart version left behind. Jobs from charts before this one need
+  one last prune.
+
 ## [v4.18.0] — 2026-12-30
 
 ### Added

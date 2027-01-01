@@ -34,6 +34,11 @@ extensions:
          edge installs with no dynamic provisioner. */}}
   file_storage/queue:
     directory: /var/lib/otelcol/queue
+    {{- /* Last resort, per file (logs and metrics have one each): 2 x 480 MiB
+           stays under the volume's 1Gi sizeLimit, past which the pod is evicted
+           with its queue. A queue that reaches max_size can no longer delete
+           what it sent and loses most of it, so queue_size must fill first. */}}
+    max_size: 503316480
 
 receivers:
   otlp:
@@ -115,18 +120,21 @@ exporters:
     sending_queue:
       enabled: true
       storage: file_storage/queue
-      {{- /* Batches, not bytes. Paired with the 1Gi emptyDir sizeLimit on the
-             mount so a long outage cannot fill the node's ephemeral storage. */}}
-      queue_size: 1000
+      {{- /* Bytes, not batches. A batch closes every second while there is
+             traffic, whatever its size, so a limit of 1000 batches was full
+             in under 20 minutes with the volume almost empty. 240 MiB per
+             signal, because small batches take up to twice their size on
+             disk and the file has to stay under max_size. */}}
+      sizer: bytes
+      queue_size: 251658240
     retry_on_failure:
       enabled: true
       initial_interval: 5s
       max_interval: 30s
-      {{- /* Was 300s, which is why a >5min broker outage lost telemetry: the
-             exporter gave up and dropped the batch. 30m is past any plausible
-             broker outage and still bounded, so a permanently rejected batch
-             cannot wedge the queue forever. */}}
-      max_elapsed_time: 1800s
+      {{- /* An outage of up to a day loses nothing that fits the queue. A
+             batch the endpoint refuses for good (a 4xx) is dropped at once
+             and does not wait for this. */}}
+      max_elapsed_time: 86400s
 
 service:
   extensions: [health_check, oauth2client, file_storage/queue]
