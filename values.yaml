@@ -831,10 +831,6 @@ global:
         limits:
           cpu: "1"
           memory: 1Gi
-      bufferPVC:
-        enabled: true
-        size: 2Gi
-        storageClass: ""
       podSecurityContext:
         runAsNonRoot: true
         runAsUser: 10001

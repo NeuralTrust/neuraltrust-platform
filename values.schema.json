@@ -594,13 +594,6 @@
                     }
                   }
                 },
-                "bufferPVC": {
-                  "properties": {
-                    "enabled": {"default":true},
-                    "size": {"default":"2Gi"},
-                    "storageClass": {"default":""}
-                  }
-                },
                 "podSecurityContext": {
                   "properties": {
                     "runAsNonRoot": {"default":true},

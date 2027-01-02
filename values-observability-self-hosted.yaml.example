@@ -11,8 +11,6 @@ global:
     sendTraces: true
     collector:
       endpoint: ""
-      bufferPVC:
-        enabled: false
   monitoring:
     enabled: true
     additionalLabels:

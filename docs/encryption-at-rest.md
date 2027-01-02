@@ -28,9 +28,8 @@ global:
 
 Every volume the chart creates uses it. To give one component another class, set
 its own key, which wins: `clickhouse.persistence.storageClass`,
-`global.postgresql.persistence.storageClass`, `watchdog.persistence.storageClass`,
-`infrastructure.redis.persistence.storageClass` or
-`global.observability.collector.bufferPVC.storageClass`.
+`global.postgresql.persistence.storageClass`, `watchdog.persistence.storageClass` or
+`infrastructure.redis.persistence.storageClass`.
 
 Whether a class encrypts depends on the platform:
 
