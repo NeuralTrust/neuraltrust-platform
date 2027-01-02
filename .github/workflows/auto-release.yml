@@ -25,6 +25,10 @@ on:
       - '.github/**'
       - '.gitignore'
       - '.helmignore'
+  # Releases main as it is, for a push this workflow missed (it was disabled, or
+  # the run failed). The path filter above doesn't apply. With no commits since
+  # the last tag, nothing is released.
+  workflow_dispatch:
 
 concurrency:
   group: auto-release-${{ github.workflow }}-${{ github.ref }}
@@ -35,6 +39,8 @@ permissions:
 
 jobs:
   release:
+    # A manual run can pick any branch; only main is released.
+    if: github.ref == 'refs/heads/main'
     uses: NeuralTrust/workflows-oss/.github/workflows/ai-release-bump.yml@v1.1.0
     with:
       version_update_script: |
