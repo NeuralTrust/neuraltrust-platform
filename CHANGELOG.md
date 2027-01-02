@@ -4,6 +4,14 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Added
+
+- **`global.datastorePriorityClassName`** sets a PriorityClass of yours on the
+  in-cluster PostgreSQL, ClickHouse and Redis pods. On a cluster with little spare
+  memory, an upgrade that recreates them can otherwise leave them `Pending` while
+  the new application pods take their place. Empty by default, which changes
+  nothing. See [docs/sizing.md](docs/sizing.md#protect-the-in-cluster-datastores-during-upgrades).
+
 ## [v4.19.0] — 2027-01-01
 
 ### Added

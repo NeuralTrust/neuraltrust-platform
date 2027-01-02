@@ -593,6 +593,11 @@ global:
   nodeSelector: {}
   tolerations: []
   affinity: {} # Merged underneath any per-component affinity
+  # Name of an existing PriorityClass for the in-cluster PostgreSQL, ClickHouse
+  # and Redis pods, so an upgrade that recreates them cannot lose their memory to
+  # other pods. Create the class first. See docs/sizing.md, "Protect the
+  # in-cluster datastores during upgrades".
+  datastorePriorityClassName: ""
   # Extra /etc/hosts entries (list of {ip, hostnames}) for pods that support it.
   # Today that is the Firewall gateway only. See docs/firewall-decision.md.
   hostAliases: []

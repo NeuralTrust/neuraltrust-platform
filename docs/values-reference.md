@@ -22,6 +22,7 @@ change: start from one of the [values examples](../README.md#values-examples).
 | `global.nodeSelector` | `{}` |  |
 | `global.tolerations` | `[]` |  |
 | `global.affinity` | `{}` | Merged underneath any per-component affinity |
+| `global.datastorePriorityClassName` | `""` | Name of an existing PriorityClass for the in-cluster PostgreSQL, ClickHouse and Redis pods, so an upgrade that recreates them cannot lose their memory to other pods. Create the class first. See docs/sizing.md, "Protect the in-cluster datastores during upgrades". |
 | `global.hostAliases` | `[]` | Extra /etc/hosts entries (list of {ip, hostnames}) for pods that support it. Today that is the Firewall gateway only. See docs/firewall-decision.md. |
 | `global.podLabels` | `{}` | Labels and annotations added to every pod the chart renders (Deployments, StatefulSets, Jobs, CronJobs), never to a selector. A component's own podLabels / podAnnotations override these key by key; `jobs` applies on top to Job pods only. See docs/pod-metadata.md. |
 | `global.podAnnotations` | `{}` |  |
