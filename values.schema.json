@@ -369,6 +369,7 @@
         "nodeSelector": {"default":{}},
         "tolerations": {"default":[]},
         "affinity": {"description":"Merged underneath any per-component affinity","default":{}},
+        "datastorePriorityClassName": {"description":"Name of an existing PriorityClass for the in-cluster PostgreSQL, ClickHouse\nand Redis pods, so an upgrade that recreates them cannot lose their memory to\nother pods. Create the class first. See docs/sizing.md, \"Protect the\nin-cluster datastores during upgrades\".","default":""},
         "hostAliases": {"description":"Extra /etc/hosts entries (list of {ip, hostnames}) for pods that support it.\nToday that is the Firewall gateway only. See docs/firewall-decision.md.","default":[]},
         "podLabels": {"description":"Labels and annotations added to every pod the chart renders (Deployments,\nStatefulSets, Jobs, CronJobs), never to a selector. A component's own\npodLabels / podAnnotations override these key by key; `jobs` applies on top\nto Job pods only. See docs/pod-metadata.md.","default":{}},
         "podAnnotations": {"default":{}},

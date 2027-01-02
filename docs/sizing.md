@@ -133,6 +133,39 @@ detectors you do not use before lowering any worker's memory request.
 - **Pin workloads** to a dedicated pool with `global.nodeSelector` /
   `global.tolerations`.
 
+## Protect the in-cluster datastores during upgrades
+
+PostgreSQL, ClickHouse and Redis each run as one pod, which an upgrade stops
+before it starts the new one. On a cluster with little spare memory, the extra
+application pods of the same upgrade can take the freed memory first. The
+datastore then stays `Pending`, and everything that needs it fails until the
+upgrade times out.
+
+A PriorityClass prevents that: the scheduler evicts lower-priority pods to make
+room for the datastore. Create one, then name it in your values:
+
+```yaml
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: neuraltrust-datastores
+value: 1000
+globalDefault: false
+description: NeuralTrust in-cluster datastores
+```
+
+```yaml
+global:
+  datastorePriorityClassName: neuraltrust-datastores
+```
+
+- Create the class before the upgrade. Kubernetes refuses pods that name a class
+  that does not exist.
+- The scheduler can evict any pod with a lower priority on a node the datastore
+  can run on, in any namespace. Pods without a class have priority 0, unless your
+  cluster sets a default class.
+- Setting or changing the value restarts the datastore pods once.
+
 ## How these numbers were produced
 
 Requests come from `helm template` of this chart with the values files named in

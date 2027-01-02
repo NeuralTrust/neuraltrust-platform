@@ -33,6 +33,9 @@ spec:
              one had. Both now share the umbrella resolver, which is precedence-based
              (local wins) rather than additive. */}}
       {{- include "neuraltrust-platform.subchart.imagePullSecrets" (dict "local" .Values.imagePullSecrets "global" .Values.global) | nindent 6 }}
+      {{- with (default dict .Values.global).datastorePriorityClassName }}
+      priorityClassName: {{ . | quote }}
+      {{- end }}
       {{- include "neuraltrust-platform.nodeSelector" (dict "ctx" . "local" .Values.nodeSelector) | nindent 6 }}
       {{- include "neuraltrust-platform.tolerations" (dict "ctx" . "local" .Values.tolerations) | nindent 6 }}
       {{- include "neuraltrust-platform.affinity" (dict "ctx" . "local" .Values.affinity) | nindent 6 }}
