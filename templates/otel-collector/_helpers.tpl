@@ -140,18 +140,3 @@ imagePullSecrets:
   - name: {{ default "gcr-secret" $coll.imagePullSecret }}
 {{- end -}}
 {{- end -}}
-
-{{/*
-Resolve the storage class for the buffer PVC, falling back to
-global.storageClass when the per-collector value is empty.
-*/}}
-{{- define "neuraltrust-platform.otelCollector.bufferStorageClass" -}}
-{{- $obs := default dict (default dict .Values.global).observability -}}
-{{- $coll := default dict $obs.collector -}}
-{{- $buf := default dict $coll.bufferPVC -}}
-{{- $sc := $buf.storageClass | default "" -}}
-{{- if eq $sc "" -}}
-  {{- $sc = default "" .Values.global.storageClass -}}
-{{- end -}}
-{{- $sc -}}
-{{- end -}}

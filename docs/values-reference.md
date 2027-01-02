@@ -461,9 +461,6 @@ GCP IAM identity for token-authenticated Postgres (Cloud SQL, AlloyDB), in every
 | `global.observability.collector.resources.requests.memory` | `"256Mi"` |  |
 | `global.observability.collector.resources.limits.cpu` | `"1"` |  |
 | `global.observability.collector.resources.limits.memory` | `"1Gi"` |  |
-| `global.observability.collector.bufferPVC.enabled` | `true` |  |
-| `global.observability.collector.bufferPVC.size` | `"2Gi"` |  |
-| `global.observability.collector.bufferPVC.storageClass` | `""` |  |
 | `global.observability.collector.podSecurityContext.runAsNonRoot` | `true` |  |
 | `global.observability.collector.podSecurityContext.runAsUser` | `10001` |  |
 | `global.observability.collector.podSecurityContext.runAsGroup` | `10001` |  |

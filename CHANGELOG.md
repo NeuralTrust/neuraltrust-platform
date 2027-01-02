@@ -4,6 +4,21 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+### Removed
+
+- **The OpenTelemetry Collector's `<collector>-buffer` volume**, in installs with
+  `global.observability.enabled: true`. Nothing has written to it since the
+  collector's hosted exporter was removed.
+  - On `helm upgrade`, Helm deletes the 2Gi PVC and the collector's pod restarts
+    once. Argo CD and Flux delete it if they prune; otherwise delete it yourself.
+    It holds no data the chart uses. If an exporter of your own, in
+    `extraExporters`, writes to `/var/lib/otelcol/buffer`, give it another
+    destination before you upgrade.
+  - `global.observability.collector.bufferPVC` is ignored: you can remove it from
+    your values.
+  - `global.observability.collector.autoscaling.enabled: true` no longer needs
+    `bufferPVC.enabled: false`.
+
 ## [v4.19.1] — 2027-01-02
 
 ### Added
