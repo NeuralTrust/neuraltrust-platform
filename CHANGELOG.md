@@ -4,6 +4,8 @@ All notable changes to the `neuraltrust-platform` umbrella chart are tracked in 
 
 ## [Unreleased]
 
+## [v4.19.1] — 2027-01-02
+
 ### Added
 
 - **`global.datastorePriorityClassName`** sets a PriorityClass of yours on the
